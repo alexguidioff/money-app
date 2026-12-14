@@ -2544,6 +2544,20 @@ def budget_actual_fra_date(session: Session, inizio: date, fine: date, budget_ty
             for chiave, valori in per_mese.items()}
 
 
+def _ad_albero(query):
+    """Le righe di budget nell'ordine dell'albero delle categorie.
+
+    Prima si ordinava per posizione e nome della categoria, ma la posizione
+    conta solo fra fratelli: i figli di padri diversi si mescolavano, e la
+    tabella apriva un'intestazione nuova a ogni cambio di padre - Entertainment
+    quattro volte. Qui il padre viene prima, poi lui stesso, poi i suoi figli.
+    """
+    padre = aliased(Category, name="padre")
+    return (query.outerjoin(padre, padre.id == Category.parent_id)
+            .order_by(func.coalesce(padre.position, Category.position), func.coalesce(padre.name, Category.name),
+                      Category.parent_id.is_not(None), Category.position, Category.name, BudgetPlan.id))
+
+
 @router.get("/api/budgets")
 def budgets(year: int, month: int, budget_type: str = "Expenses",
             session: Session = Depends(get_session),
@@ -2555,11 +2569,10 @@ def budgets(year: int, month: int, budget_type: str = "Expenses",
     # In ordine d'albero, non d'alfabeto: la griglia del budget deve leggersi
     # come la tendina delle categorie, con i figli sotto il loro padre.
     currency = valuta_richiesta(currency)
-    plans = session.scalars(select(BudgetPlan).outerjoin(Category, Category.id == BudgetPlan.category_id)
+    plans = session.scalars(_ad_albero(select(BudgetPlan).outerjoin(Category, Category.id == BudgetPlan.category_id)
                             .where(BudgetPlan.period == date(year, month, 1),
                                    BudgetPlan.budget_type == budget_type,
-                                   BudgetPlan.currency == currency)
-                            .order_by(Category.position, Category.name, BudgetPlan.id)).all()
+                                   BudgetPlan.currency == currency))).all()
     actual = budget_actual(session, year, month, budget_type, currency)
     nomi = nomi_categorie(session)
     gruppi = gruppo_di_categoria(session)
@@ -2618,11 +2631,10 @@ def calculations(year: int, month: int, session: Session = Depends(get_session),
 def budget_annual(year: int, budget_type: str = "Expenses", session: Session = Depends(get_session),
                   currency: str = BASE_CURRENCY) -> dict[str, Any]:
     currency = valuta_richiesta(currency)
-    plans = session.scalars(select(BudgetPlan).outerjoin(Category, Category.id == BudgetPlan.category_id)
+    plans = session.scalars(_ad_albero(select(BudgetPlan).outerjoin(Category, Category.id == BudgetPlan.category_id)
                             .where(extract("year", BudgetPlan.period) == year,
                                    BudgetPlan.budget_type == budget_type,
-                                   BudgetPlan.currency == currency)
-                            .order_by(Category.position, Category.name, BudgetPlan.id)).all()
+                                   BudgetPlan.currency == currency))).all()
     by_category: dict[int | None, list[BudgetPlan]] = defaultdict(list)
     for plan in plans: by_category[plan.category_id].append(plan)
     nomi = nomi_categorie(session)
