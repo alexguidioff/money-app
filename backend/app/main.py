@@ -4130,6 +4130,13 @@ class BudgetCopyPayload(BaseModel):
     currency: str = BASE_CURRENCY
 
 
+class BudgetCopyYearPayload(BaseModel):
+    source_year: int
+    target_year: int
+    budget_type: str = "Expenses"
+    currency: str = BASE_CURRENCY
+
+
 class BudgetBulkPayload(BaseModel):
     year: int
     budget_type: str = "Expenses"
@@ -4372,6 +4379,39 @@ def copy_budget(payload: BudgetCopyPayload, session: Session = Depends(get_sessi
     sync_savings_plan(session, target, currency)
     session.commit()
     return {"success": True, "copied": len(rows), "targetPeriod": target.isoformat()}
+
+
+@app.post("/api/budgets/copy-year")
+def copy_budget_year(payload: BudgetCopyYearPayload, session: Session = Depends(get_session)):
+    """Ricopia i dodici mesi di un anno su un altro, sostituendo quelli esistenti.
+
+    E' la copia del mese ripetuta per l'anno intero, ma in una transazione sola:
+    dodici chiamate separate potrebbero fermarsi a meta' e lasciare un anno
+    copiato per un pezzo. Stessa regola della valuta: si sostituisce solo
+    dentro quella che si sta leggendo.
+    """
+    budget_type = _check_budget_type(payload.budget_type)
+    _rifiuta_savings(budget_type)
+    currency = _valuta(payload.currency)
+    if payload.source_year == payload.target_year:
+        raise HTTPException(status_code=422, detail="budgetPeriodsEqual")
+    def dell_anno(anno: int):
+        return select(BudgetPlan).where(extract("year", BudgetPlan.period) == anno,
+                                        BudgetPlan.budget_type == budget_type, BudgetPlan.currency == currency)
+    rows = session.scalars(dell_anno(payload.source_year)).all()
+    if not rows:
+        raise HTTPException(status_code=404, detail="budgetNothingToCopy")
+    for existing in session.scalars(dell_anno(payload.target_year)).all():
+        session.delete(existing)
+    session.flush()
+    for row in rows:
+        session.add(BudgetPlan(period=_budget_period(payload.target_year, row.period.month), budget_type=budget_type,
+                               category_id=row.category_id, currency=currency, amount=row.amount))
+    session.flush()
+    for mese in range(1, 13):
+        sync_savings_plan(session, _budget_period(payload.target_year, mese), currency)
+    session.commit()
+    return {"success": True, "copied": len(rows), "targetYear": payload.target_year}
 
 
 @app.post("/api/budget-bulk")
