@@ -1792,6 +1792,7 @@ def _transaction_to_dict(tx: Transaction, session: Session | None = None) -> dic
         "sourceRow": tx.source_row,
         "countsInBudget": tx.counts_in_budget,
         "refundOfId": tx.refund_of_id,
+        "balanciaUrl": tx.balancia_url,
         "incomplete": bool(missing_fields(tx)),
         "missingFields": missing_fields(tx),
     }
@@ -1852,6 +1853,10 @@ class TransactionPayload(BaseModel):
     recurrence_end_date: str | None = None
     counts_in_budget: bool | None = None
     refund_of_id: int | None = None
+    # Assente vuol dire "non toccarlo", non "toglilo": chi aggiorna un movimento
+    # senza sapere di Balancia (la divisione, le azioni di massa) non deve
+    # cancellare il collegamento. Per toglierlo si manda vuoto.
+    balancia_url: str | None = None
     debt_principal: float | None = None
     debt_interest: float | None = None
 
@@ -1869,6 +1874,20 @@ def _valuta_del_conto(session: Session, nome: str | None) -> str:
         return BASE_CURRENCY
     conto = next((c for c in session.scalars(select(Account)).all() if _chiave_conto(c.name) == chiave), None)
     return _valuta(conto.currency) if conto is not None else BASE_CURRENCY
+
+
+def _link_balancia(valore: str | None) -> str | None:
+    """L'indirizzo della spesa su Balancia, o niente.
+
+    Solo http e https: l'interfaccia lo mette in un link, e un `javascript:`
+    scritto nel campo sarebbe codice eseguito al primo clic.
+    """
+    link = (valore or "").strip()
+    if not link:
+        return None
+    if not link.lower().startswith(("https://", "http://")) or any(c.isspace() for c in link):
+        raise HTTPException(status_code=422, detail="balanciaUrlInvalid")
+    return link
 
 
 def _apply_transaction_payload(tx: Transaction, payload: TransactionPayload, session: Session) -> None:
@@ -1923,6 +1942,8 @@ def _apply_transaction_payload(tx: Transaction, payload: TransactionPayload, ses
     elif tx.counts_in_budget is None:
         tx.counts_in_budget = True
     tx.goal = (payload.goal or None) or None
+    if "balancia_url" in payload.model_fields_set:
+        tx.balancia_url = _link_balancia(payload.balancia_url)
     tx.details = (payload.details or None) or None
     tx.account_type = (payload.account_type or None) or None
     tx.destination_type = (payload.destination_type or None) or None

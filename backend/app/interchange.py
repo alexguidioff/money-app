@@ -34,7 +34,7 @@ from .models import (Account, AccountValuation, AppSetting, BudgetPlan, Category
                      LiabilityProfile, LiabilityTransactionDetail, LookupOption, Note, Transaction, TransactionEvent,
                      TransactionLedgerLink)
 
-FORMAT_VERSION = "1.16"
+FORMAT_VERSION = "1.17"
 
 
 def _cell(value: Any) -> Any:
@@ -80,7 +80,9 @@ SHEETS: dict[str, tuple[Any, list[str]]] = {
                                 # La valuta del movimento, che e' quella del suo
                                 # conto: senza, un ripristino riporterebbe in euro
                                 # i movimenti di un conto in franchi.
-                                "currency"]),
+                                "currency",
+                                # Il collegamento alla spesa su Balancia.
+                                "balancia_url"]),
     # La valuta del piano: senza, un ripristino rimetterebbe in euro il piano
     # in franchi della stessa categoria - e le due righe sono due righe, quindi
     # la seconda sovrascriverebbe la prima invece di affiancarsi.

@@ -24,6 +24,9 @@ export function transactionPayload(form: FormData) {
     refund_of_id: form.get('refund_of_id') ? Number(form.get('refund_of_id')) : null,
     goal: form.get('goal') || null,
     details: form.get('details') || null,
+    // Solo se il modulo ha la casella: vuota vuol dire "toglilo", assente
+    // "lascialo com'e'", e il backend le distingue.
+    ...(form.has('balancia_url') ? { balancia_url: String(form.get('balancia_url')).trim() || null } : {}),
     ...(txType === 'Debt' ? {
       debt_principal: Number(form.get('debt_principal') || 0), debt_interest: Number(form.get('debt_interest') || 0),
     } : {}),

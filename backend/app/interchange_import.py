@@ -158,6 +158,10 @@ def _read_sheet(workbook, title: str, model, columns: list[str], version: str = 
     # nemmeno scrivere a mano. Leggerli con quel valore non li cambia.
     if title == "Budget" and tuple(int(parte) for parte in version.split(".")) < (1, 16):
         additions["currency"] = "EUR"
+    # Il collegamento a Balancia e' nato con la 1.17: prima nessun movimento
+    # ne aveva uno, e vuoto e' esattamente quello che il file dice.
+    if title == "Movimenti" and tuple(int(parte) for parte in version.split(".")) < (1, 17):
+        additions["balancia_url"] = None
     # I ripieghi dipendono dall'entita': "kind" non ha lo stesso significato
     # per un obiettivo e per un debito. I file 1.6 non avevano questi campi.
     legacy_additions = {

@@ -397,6 +397,10 @@ class Transaction(Base):
     recurrence_parent_id: Mapped[int | None] = mapped_column(index=True)
     counts_in_budget: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     refund_of_id: Mapped[int | None] = mapped_column(index=True)
+    # La spesa di Balancia che racconta lo stesso denaro dalla parte di chi
+    # divide: un indirizzo, non un id, perche' Balancia e' un'altra app e il
+    # suo indirizzo e' l'unica cosa stabile che espone.
+    balancia_url: Mapped[str | None] = mapped_column(Text)
     # "So che e' incompleto e lo lascio cosi'". Serve ai movimenti importati da
     # fogli che il dato non ce l'avevano: senza, l'avviso li conta per sempre e
     # un badge che non si spegne mai insegna a ignorare tutti i badge.

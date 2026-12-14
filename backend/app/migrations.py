@@ -57,6 +57,10 @@ def tracked_changes(engine: Engine) -> None:
         if "import_batch_id" not in tx_cols:
             conn.execute(text("ALTER TABLE transactions ADD COLUMN import_batch_id INTEGER"))
             conn.execute(text("CREATE INDEX ix_transactions_import_batch_id ON transactions (import_batch_id)"))
+        # Vuota per tutti i movimenti che c'erano: nessuno era collegato a
+        # Balancia, e indovinare il collegamento non e' compito di una migrazione.
+        if "balancia_url" not in tx_cols:
+            conn.execute(text("ALTER TABLE transactions ADD COLUMN balancia_url TEXT"))
         # La migrazione gira anche su database parziali (i test ne creano una
         # tabella per volta): una tabella che non c'e' si salta, non esplode.
         goal_cols = ({c["name"] for c in inspect(conn).get_columns("goals")}
