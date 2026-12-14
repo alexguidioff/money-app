@@ -451,6 +451,9 @@ export type AnnualBudgetData = {
   }>;
   monthTotals: Array<{ month: number; label: string; planned: number; actual: number }>;
   balance: BudgetBalance;
+  // Entrate, spese e risparmio pianificati di ogni mese: la tabella della vista
+  // annuale dei risparmi. Facoltativo perche' lo stato iniziale non ce l'ha.
+  monthlyBalance?: Array<{ month: number; income: number; expenses: number; savings: number }>;
 };
 
 export type BudgetDashboardData = {
@@ -4217,7 +4220,7 @@ function SectionView({
           {period.scope === 'month' ? <>
             <BudgetPlanMonthTotals data={budgetData} budgetType={budgetType} calculations={calculationData} year={selectedYear} month={selectedMonth} />
             {budgetType === 'Savings' ? <BudgetBalanceCard balance={budgetData.balance} scope="month" /> : <BudgetEditor data={budgetData} canEdit={canEditBudgetYear} editableYears={editableBudgetYears} budgetType={budgetType} suggestions={budgetSuggestions} onUpdate={onBudgetUpdate} onCreate={onBudgetCreate} onDelete={onBudgetDelete} onCopy={onBudgetCopy} categorieDelVerso={settingsData.categoriesByType[budgetType] ?? []} albero={settingsData.categoryTree} padreDi={padreDiCategoria} />}
-          </> : budgetType === 'Savings' ? <BudgetBalanceCard balance={annualBudgetData.balance} scope="year" /> : <AnnualBudgetEditor data={annualBudgetData} padreDi={padreDiCategoria} onApply={onAnnualBudgetApply} canEdit={canEditBudgetYear} onCopy={onAnnualBudgetCopy} />}
+          </> : budgetType === 'Savings' ? <><BudgetBalanceCard balance={annualBudgetData.balance} scope="year" /><AnnualSavingsTable data={annualBudgetData} /></> : <AnnualBudgetEditor data={annualBudgetData} padreDi={padreDiCategoria} onApply={onAnnualBudgetApply} canEdit={canEditBudgetYear} onCopy={onAnnualBudgetCopy} />}
         </div>}
         </>}
         {/* L'albero delle categorie sta qui e non fra le preferenze: si spacca
@@ -4282,6 +4285,29 @@ function SectionView({
 
 function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
   return <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className="h-10 min-w-0 rounded-lg border border-input bg-[var(--money-superficie-tenue)] px-2.5 text-sm outline-none focus:border-ring">{options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}</select>;
+}
+
+/* La quadratura mese per mese, nello stesso formato del piano annuale: tre righe
+   invece delle categorie, perche' il risparmio non si pianifica a mano ma
+   risulta da entrate e spese. */
+function AnnualSavingsTable({ data }: { data: AnnualBudgetData }) {
+  const { t, monthNamesShort } = useI18n();
+  const { soldi, compatto } = useSoldiBudget();
+  const mesi = data.monthlyBalance ?? [];
+  if (!mesi.length) return null;
+  const righe = [
+    { etichetta: t('income'), valori: mesi.map((mese) => mese.income), totale: data.balance.income },
+    { etichetta: t('expenses'), valori: mesi.map((mese) => mese.expenses), totale: data.balance.expenses },
+    { etichetta: t('savings'), valori: mesi.map((mese) => mese.savings), totale: data.balance.savings, risultato: true },
+  ];
+  return <Card className="mt-5 overflow-hidden border-[var(--money-velo)]/6 bg-[var(--money-superficie)] shadow-sm"><CardHeader><CardTitle className="text-[17px]">{t('annualSavingsMonthly', { year: data.year })}</CardTitle><p className="text-xs text-[var(--money-testo-tenue)]">{t('annualSavingsMonthlySubtitle')}</p></CardHeader><CardContent className="p-0"><div className="overflow-x-auto"><table className="min-w-[1100px] w-full text-xs">
+    <thead className="bg-[var(--money-superficie-hover)] text-[var(--money-testo-muto)]"><tr><th className="sticky left-0 z-10 bg-[var(--money-superficie-hover)] px-4 py-3 text-left">{t('category')}</th>{monthNamesShort.map((mese) => <th key={mese} className="px-2 py-3 text-right">{mese}</th>)}<th className="px-4 py-3 text-right">{t('total')}</th></tr></thead>
+    <tbody className="divide-y divide-[var(--money-velo)]/5">{righe.map((riga) => <tr key={riga.etichetta} className={riga.risultato ? 'bg-[var(--money-superficie-tenue)] font-semibold' : ''}>
+      <td className={`sticky left-0 z-10 px-4 py-2.5 font-medium ${riga.risultato ? 'bg-[var(--money-superficie-tenue)]' : 'bg-[var(--money-superficie)]'}`}>{riga.etichetta}</td>
+      {riga.valori.map((valore, indice) => <td key={indice} className={`px-2 py-2.5 text-right tabular-nums ${riga.risultato && valore < 0 ? 'text-[var(--money-allarme)]' : ''}`}>{compatto(valore)}</td>)}
+      <td className={`px-4 py-2.5 text-right font-semibold tabular-nums ${riga.risultato && riga.totale < 0 ? 'text-[var(--money-allarme)]' : ''}`}>{soldi(riga.totale)}</td>
+    </tr>)}</tbody>
+  </table></div></CardContent></Card>;
 }
 
 function BudgetBalanceCard({ balance, scope }: { balance: BudgetBalance; scope: 'month' | 'year' }) {

@@ -48,6 +48,17 @@ class CopiaAnnoBudgetTests(unittest.TestCase):
                                                            BudgetPlan.period == date(2026, 1, 1)))
         self.assertEqual(Decimal("-100"), risparmio.amount)
 
+    def test_risparmio_mese_per_mese_e_entrate_meno_spese(self):
+        self.s.add(BudgetPlan(period=date(2025, 1, 1), budget_type="Income", category_id=categoria(self.s, "Salary"),
+                              amount=Decimal("1000"), currency="EUR"))
+        self.s.commit()
+        from app import core_routes
+        mesi = core_routes.budget_annual(2025, "Savings", self.s, "EUR")["monthlyBalance"]
+        self.assertEqual(12, len(mesi))
+        self.assertEqual({"month": 1, "income": 1000.0, "expenses": 100.0, "savings": 900.0}, mesi[0])
+        self.assertEqual({"month": 12, "income": 0.0, "expenses": 120.0, "savings": -120.0}, mesi[11])
+        self.assertEqual(0.0, mesi[5]["savings"])
+
     def test_anno_vuoto_o_uguale_rifiutati(self):
         for campi, codice in [({"source_year": 2024}, "budgetNothingToCopy"), ({"target_year": 2025}, "budgetPeriodsEqual")]:
             with self.assertRaises(HTTPException) as errore:

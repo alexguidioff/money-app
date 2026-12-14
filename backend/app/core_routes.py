@@ -2660,7 +2660,28 @@ def budget_annual(year: int, budget_type: str = "Expenses", session: Session = D
                "actual": round(actual_per_mese.get(month, 0.0), 2)}
               for month in range(1, 13)]
     return {"year": year, "items": items, "monthTotals": totals,
-            "balance": _budget_balance(session, year, None, currency)}
+            "balance": _budget_balance(session, year, None, currency),
+            "monthlyBalance": _quadratura_mensile(session, year, currency)}
+
+
+def _quadratura_mensile(session: Session, year: int, currency: str) -> list[dict[str, Any]]:
+    """Entrate e spese pianificate mese per mese, e quanto ne avanza.
+
+    E' `_budget_balance` dei dodici mesi, ma con una query sola: la vista annuale
+    dei risparmi la mostra in tabella, e dodici interrogazioni per disegnarla
+    sarebbero undici di troppo. Il risparmio si ricalcola come la', entrate meno
+    spese, invece di leggere le righe Savings.
+    """
+    per_mese: dict[int, dict[str, float]] = defaultdict(dict)
+    for mese, tipo, totale in session.execute(
+            select(extract("month", BudgetPlan.period), BudgetPlan.budget_type, func.sum(BudgetPlan.amount))
+            .where(extract("year", BudgetPlan.period) == year, BudgetPlan.currency == currency,
+                   BudgetPlan.budget_type.in_(("Income", "Expenses")))
+            .group_by(extract("month", BudgetPlan.period), BudgetPlan.budget_type)).all():
+        per_mese[int(mese)][tipo] = num(totale)
+    return [{"month": mese, "income": per_mese[mese].get("Income", 0.0), "expenses": per_mese[mese].get("Expenses", 0.0),
+             "savings": round(per_mese[mese].get("Income", 0.0) - per_mese[mese].get("Expenses", 0.0), 2) or 0.0}
+            for mese in range(1, 13)]
 
 
 @router.get("/api/budget-dashboard")
