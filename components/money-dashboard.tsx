@@ -3916,6 +3916,7 @@ function SectionView({
   const valuteDelBudget = settingsData.budgetCurrencies ?? ['EUR'];
   const [transactionTypeFilter, setTransactionTypeFilter] = useState('all');
   const [incompleteOnly, setIncompleteOnly] = useState(false);
+  const [budgetFilter, setBudgetFilter] = useState('all');
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const [bulkField, setBulkField] = useState('category');
   const [bulkValue, setBulkValue] = useState('');
@@ -3935,6 +3936,7 @@ function SectionView({
     if (yearFilter !== 'all') params.set('year', yearFilter);
     if (monthFilter !== 'all') params.set('month', String(Number(monthFilter)));
     if (incompleteOnly) params.set('incomplete', 'true');
+    if (budgetFilter !== 'all') params.set('budget', budgetFilter);
     return params;
   };
   const selectAll = async () => {
@@ -4021,7 +4023,7 @@ function SectionView({
   // viene annullata dal cleanup, quindi non puo' arrivare in coda a quella nuova.
   useEffect(() => {
     setPagina(0); setSelection(new Set()); setSelezioneTroncata(0);
-  }, [ricerca, transactionTypeFilter, accountFilter, goalFilter, eventFilter, yearFilter, monthFilter, incompleteOnly, movimentiVersione]);
+  }, [ricerca, transactionTypeFilter, accountFilter, goalFilter, eventFilter, yearFilter, monthFilter, incompleteOnly, budgetFilter, movimentiVersione]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -4043,7 +4045,7 @@ function SectionView({
       .catch(() => undefined)
       .finally(() => setCaricandoMovimenti(false));
     return () => controller.abort();
-  }, [apiUrl, ricerca, transactionTypeFilter, accountFilter, goalFilter, eventFilter, yearFilter, monthFilter, incompleteOnly, pagina, movimentiVersione]);
+  }, [apiUrl, ricerca, transactionTypeFilter, accountFilter, goalFilter, eventFilter, yearFilter, monthFilter, incompleteOnly, budgetFilter, pagina, movimentiVersione]);
   const [movementsView, setMovementsView] = useState<'list' | 'recurring' | 'rules'>('list');
   // Il periodo scelto e' il mese corrente? Solo li' le azioni sui conti hanno
   // senso: piu' indietro i saldi sono quelli di allora e non si modificano.
@@ -4102,6 +4104,7 @@ function SectionView({
               {transactionEvents.length > 0 && <FilterSelect label={t('eventField')} value={eventFilter} onChange={setEventFilter} options={[["all", t('eventAll')], ...transactionEvents.map((evento) => [String(evento.id), evento.name] as [string, string])]} />}
               <FilterSelect label={t('year')} value={yearFilter} onChange={setYearFilter} options={[["all", t('allYears')], ...transactionYears.map((year) => [year, year] as [string, string])]} />
               <FilterSelect label={t('filterByPeriod')} value={monthFilter} onChange={setMonthFilter} options={[["all", t('allMonths')], ...monthNames.map((name, index) => [String(index + 1).padStart(2, '0'), name] as [string, string])]} />
+              <FilterSelect label={t('filterByBudget')} value={budgetFilter} onChange={setBudgetFilter} options={[["all", t('budgetFilterAll')], ["in", t('budgetFilterIn')], ["out", t('budgetFilterOut')]]} />
             </div>
           </CardHeader>
           {/* Fra i filtri e l'elenco: un filo sopra la separa dall'intestazione,
@@ -4129,7 +4132,7 @@ function SectionView({
             // che si puo' fare e' aggiungere il primo movimento — che il
             // pulsante in cima alla pagina non rende ovvio.
             const filtrato = Boolean(ricerca.trim()) || incompleteOnly
-              || [transactionTypeFilter, accountFilter, goalFilter, eventFilter, yearFilter, monthFilter].some((valore) => valore !== 'all');
+              || [transactionTypeFilter, accountFilter, goalFilter, eventFilter, yearFilter, monthFilter, budgetFilter].some((valore) => valore !== 'all');
             if (caricandoMovimenti) return <p className="py-12 text-center text-sm text-[var(--money-testo-tenue)]">{t('updating')}</p>;
             if (filtrato) return <p className="py-12 text-center text-sm text-[var(--money-testo-tenue)]">{t('noMovementsMatchFilters')}</p>;
             return (

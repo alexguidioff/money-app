@@ -1490,6 +1490,7 @@ def transactions(
     event_id: int | None = None,
     category_id: int | None = None,
     order: str | None = None,
+    budget: str | None = None,
 ) -> dict[str, Any]:
     """Una pagina di movimenti, filtrata dal database.
 
@@ -1506,6 +1507,8 @@ def transactions(
     # periodo. Un valore sconosciuto si rifiuta invece di cadere sulla data.
     if order not in (None, "date", "amount"):
         raise HTTPException(status_code=422, detail="orderInvalid")
+    if budget not in (None, "in", "out"):
+        raise HTTPException(status_code=422, detail="budgetFilterInvalid")
     query = select(Transaction).where(Transaction.is_recurring_template.is_(False))
     count_query = select(func.count(Transaction.id)).where(Transaction.is_recurring_template.is_(False))
     if incomplete:
@@ -1514,6 +1517,13 @@ def transactions(
     if budget_only:
         query = query.where(BUDGET_MOVEMENT)
         count_query = count_query.where(BUDGET_MOVEMENT)
+    if budget is not None:
+        # "in" e' la regola dei totali del budget; "out" tutto il resto, giroconti
+        # e investimenti compresi, che nel budget non entrano mai. Con il filtro
+        # per tipo si restringe a "le uscite che non contano".
+        budget_clause = BUDGET_MOVEMENT if budget == "in" else ~BUDGET_MOVEMENT
+        query = query.where(budget_clause)
+        count_query = count_query.where(budget_clause)
     if event_id is not None:
         # L'evento si guarda dai suoi agganci, non dalle date: un movimento
         # pagato fuori dal periodo dell'evento ne fa parte lo stesso.

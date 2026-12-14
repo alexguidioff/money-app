@@ -50,6 +50,15 @@ class MovimentiPerImportoTests(unittest.TestCase):
     def test_senza_ordine_resta_per_data(self):
         self.assertEqual([500, 50, 300, 10], self.importi(category_id=self.padre))
 
+    def test_filtro_budget_conta_e_non_conta(self):
+        # Il movimento da 500 e' fuori budget: "in" lo esclude, "out" prende solo lui.
+        self.assertEqual([300, 50, 10], self.importi(category_id=self.padre, budget="in", order="amount"))
+        self.assertEqual([500], self.importi(category_id=self.padre, budget="out", order="amount"))
+
+    def test_filtro_budget_sconosciuto_rifiutato(self):
+        with self.assertRaises(HTTPException):
+            core_routes.transactions(5, self.s, budget="forse")
+
     def test_ordine_sconosciuto_rifiutato(self):
         with self.assertRaises(HTTPException):
             core_routes.transactions(5, self.s, order="nome")
