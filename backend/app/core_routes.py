@@ -1488,6 +1488,8 @@ def transactions(
     ids_only: bool = False,
     budget_only: bool = False,
     event_id: int | None = None,
+    category_id: int | None = None,
+    order: str | None = None,
 ) -> dict[str, Any]:
     """Una pagina di movimenti, filtrata dal database.
 
@@ -1500,6 +1502,10 @@ def transactions(
     # resta chiamabile anche da dentro l'app, non solo via HTTP.
     limit = max(1, min(int(limit), 10000))
     offset = max(0, int(offset))
+    # "amount" serve al dettaglio per categoria: i movimenti piu' grossi di un
+    # periodo. Un valore sconosciuto si rifiuta invece di cadere sulla data.
+    if order not in (None, "date", "amount"):
+        raise HTTPException(status_code=422, detail="orderInvalid")
     query = select(Transaction).where(Transaction.is_recurring_template.is_(False))
     count_query = select(func.count(Transaction.id)).where(Transaction.is_recurring_template.is_(False))
     if incomplete:
@@ -1518,6 +1524,14 @@ def transactions(
     if category:
         query = query.where(Transaction.category_id.in_(categoria_per_nome(category)))
         count_query = count_query.where(Transaction.category_id.in_(categoria_per_nome(category)))
+    if category_id is not None:
+        # Per id, e con le sottocategorie: la riga di un padre nel dettaglio
+        # della Panoramica somma anche i figli, e i movimenti devono essere
+        # gli stessi che fanno quel totale.
+        categoria_clause = Transaction.category_id.in_(
+            select(Category.id).where((Category.id == category_id) | (Category.parent_id == category_id)))
+        query = query.where(categoria_clause)
+        count_query = count_query.where(categoria_clause)
     if transaction_type:
         query = query.where(Transaction.transaction_type == transaction_type)
         count_query = count_query.where(Transaction.transaction_type == transaction_type)
@@ -1572,7 +1586,11 @@ def transactions(
         ids = list(session.scalars(query.with_only_columns(Transaction.id).limit(MAX_SELEZIONE_MASSA)))
         return {"ids": ids, "total": session.scalar(count_query) or 0}
     rows = session.scalars(
-        query.order_by(Transaction.effective_on.desc(), Transaction.id.desc()).limit(limit).offset(offset)
+        # ponytail: per importo confronta le cifre cosi' come sono, senza cambio:
+        # in un mese con franchi ed euro l'ordine e' approssimato. Basta per
+        # trovare le spese grosse; convertire servirebbe a un'altra domanda.
+        query.order_by(*((Transaction.amount.desc(), Transaction.id.desc()) if order == "amount"
+                         else (Transaction.effective_on.desc(), Transaction.id.desc()))).limit(limit).offset(offset)
     ).all()
     ids_righe = [row.id for row in rows]
     collegati = _linked_ledger_for_transactions(session, ids_righe)

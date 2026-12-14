@@ -65,6 +65,7 @@ import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChar
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import {
   Dialog,
   DialogContent,
@@ -3036,7 +3037,7 @@ function MoneyDashboardInner() {
             </div>
 
             <div className="mt-5">
-              <PeriodBreakdownTable breakdown={summaryBreakdown} currency={overviewCurrency} />
+              <PeriodBreakdownTable breakdown={summaryBreakdown} currency={overviewCurrency} apiUrl={apiUrl} year={overviewYear} month={overviewMonth} />
             </div>
             </>}
             </> : <SectionView
@@ -7629,7 +7630,41 @@ function PeriodBreakdownCard({ breakdown, isWholeYear, currency }: { breakdown: 
   );
 }
 
-function PeriodBreakdownTable({ breakdown, currency }: { breakdown: SummaryBreakdown | null; currency: string }) {
+/* I movimenti piu' grossi dietro una riga del dettaglio per categoria. Si
+   chiedono al primo passaggio del mouse, non con la pagina: chi non guarda non
+   scarica niente. Gli stessi filtri del "Tracciato" (tipo, solo budget, data
+   effettiva), cosi' sono proprio i movimenti che fanno quella cifra. */
+function TopMovimentiCategoria({ apiUrl, categoryId, tipo, year, month, children }: { apiUrl: string; categoryId: number; tipo: 'Income' | 'Expenses'; year: number; month: number | null; children: ReactNode }) {
+  const { t, formatMoney, formatDate } = useI18n();
+  const [righe, setRighe] = useState<Transaction[] | 'errore' | null>(null);
+  // Cambiando periodo la riga resta la stessa: senza, mostrerebbe il mese prima.
+  useEffect(() => setRighe(null), [categoryId, tipo, year, month]);
+  const apri = (aperto: boolean) => {
+    if (!aperto || righe) return;
+    const params = new URLSearchParams({ category_id: String(categoryId), transaction_type: tipo, budget_only: 'true',
+                                         year: String(year), order: 'amount', limit: '5' });
+    if (month !== null) params.set('month', String(month));
+    fetch(`${apiUrl}/api/transactions?${params}`)
+      .then((risposta) => risposta.ok ? risposta.json() as Promise<{ items: Transaction[] }> : Promise.reject(new Error('top')))
+      .then((dati) => setRighe(dati.items))
+      .catch(() => setRighe('errore'));
+  };
+  return <HoverCard onOpenChange={apri}>
+    <HoverCardTrigger delay={250} render={<span className="block truncate cursor-default" />}>{children}</HoverCardTrigger>
+    <HoverCardContent align="start" className="w-80">
+      <p className="mb-2 text-xs font-medium text-[var(--money-testo-muto)]">{t('topMovementsTitle')}</p>
+      {righe === null ? <p className="text-xs text-[var(--money-testo-tenue)]">{t('updating')}</p>
+        : righe === 'errore' ? <p className="text-xs text-[var(--money-allarme)]">{t('topMovementsFailed')}</p>
+        : !righe.length ? <p className="text-xs text-[var(--money-testo-tenue)]">{t('noMovementsInPeriod')}</p>
+        : <ul className="space-y-1.5">{righe.map((riga) => <li key={riga.id} className="flex items-baseline justify-between gap-3 text-xs">
+            <span className="min-w-0"><span className="block truncate">{riga.description}</span><span className="text-[11px] text-[var(--money-testo-tenue)]">{formatDate(`${riga.effectiveOn}T12:00:00`, { day: 'numeric', month: 'short' })}</span></span>
+            <span className="shrink-0 font-medium tabular-nums">{formatMoney(Math.abs(riga.amount), riga.currency ?? 'EUR')}</span>
+          </li>)}</ul>}
+    </HoverCardContent>
+  </HoverCard>;
+}
+
+function PeriodBreakdownTable({ breakdown, currency, apiUrl, year, month }: { breakdown: SummaryBreakdown | null; currency: string; apiUrl: string; year: number; month: number | null }) {
   const { t, formatCompactMoney, formatPercentNumber } = useI18n();
   const compatto = (valore: number) => formatCompactMoney(valore, currency);
   // Le radici aperte. Si tiene l'elenco delle *chiuse* e non di quelle aperte:
@@ -7707,14 +7742,20 @@ function PeriodBreakdownTable({ breakdown, currency }: { breakdown: SummaryBreak
                         // sono l'unico tipo per cui il mese prima si guarda.
                         const avanzo = key === 'expenses' ? category.previousLeftover : 0;
                         return <tr key={category.categoryId ?? category.name}>
-                          <td className="py-2.5 font-medium"><span className="block truncate">{profondita > 0
-                            ? <span className="pl-5 text-[var(--money-testo-muto)]">{category.name}</span>
-                            : figli.length
-                              ? <button type="button" onClick={() => setChiuse((precedenti) => ({ ...precedenti, [`${key}:${category.categoryId ?? category.name}`]: !precedenti[`${key}:${category.categoryId ?? category.name}`] }))} className="flex items-center gap-1.5 text-left">
-                                  <ChevronRight className={`size-3.5 shrink-0 text-[var(--money-testo-tenue)] transition-transform ${chiusa ? '' : 'rotate-90'}`} />
-                                  {category.name}
-                                </button>
-                              : category.name}</span>
+                          <td className="py-2.5 font-medium">{(() => {
+                            const nome = profondita > 0
+                              ? <span className="pl-5 text-[var(--money-testo-muto)]">{category.name}</span>
+                              : figli.length
+                                ? <button type="button" onClick={() => setChiuse((precedenti) => ({ ...precedenti, [`${key}:${category.categoryId ?? category.name}`]: !precedenti[`${key}:${category.categoryId ?? category.name}`] }))} className="flex items-center gap-1.5 text-left">
+                                    <ChevronRight className={`size-3.5 shrink-0 text-[var(--money-testo-tenue)] transition-transform ${chiusa ? '' : 'rotate-90'}`} />
+                                    {category.name}
+                                  </button>
+                                : category.name;
+                            // Il risparmio non ha movimenti: e' entrate meno uscite.
+                            return key !== 'savings' && category.categoryId !== null
+                              ? <TopMovimentiCategoria apiUrl={apiUrl} categoryId={category.categoryId} tipo={key === 'income' ? 'Income' : 'Expenses'} year={year} month={month}>{nome}</TopMovimentiCategoria>
+                              : <span className="block truncate">{nome}</span>;
+                          })()}
                             {avanzo !== 0 && <span className={`block truncate text-[11px] font-normal text-[var(--money-testo-tenue)] ${profondita > 0 ? 'pl-5' : ''}`}>
                               {avanzo > 0 ? t('budgetPreviousLeft', { amount: compatto(avanzo) })
                                 : t('budgetPreviousOver', { amount: compatto(Math.abs(avanzo)) })}
