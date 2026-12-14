@@ -59,6 +59,28 @@ class CopiaAnnoBudgetTests(unittest.TestCase):
         self.assertEqual({"month": 12, "income": 0.0, "expenses": 120.0, "savings": -120.0}, mesi[11])
         self.assertEqual(0.0, mesi[5]["savings"])
 
+    def test_categoria_del_verso_sbagliato_rifiutata(self):
+        # Utilities (una spesa) nel piano delle entrate: e' l'errore del 2027.
+        bollette = categoria(self.s, "Utilities")
+        with self.assertRaises(HTTPException) as errore:
+            main.bulk_budget(main.BudgetBulkPayload(year=2026, budget_type="Income", categoryId=bollette,
+                                                    months=[1], amount=170), self.s)
+        self.assertEqual("budgetCategoryWrongType", errore.exception.detail)
+        self.s.rollback()
+
+    def test_un_nome_nuovo_nasce_nel_verso_del_piano(self):
+        main.bulk_budget(main.BudgetBulkPayload(year=2026, budget_type="Income", category="Affitto camera",
+                                                months=[1], amount=300), self.s)
+        from app.models import Category
+        self.assertEqual("income", self.s.scalar(select(Category).where(Category.name == "Affitto camera")).scope)
+
+    def test_si_toglie_una_riga_dell_anno_nella_sua_valuta(self):
+        self.assertEqual(1, main.delete_budget_year_row(2026, self.spesa, "Expenses", "EUR", self.s)["deleted"])
+        self.assertEqual([], self.piani(2026, "EUR"))
+        self.assertEqual([(5, 50.0)], self.piani(2026, "CHF"))
+        with self.assertRaises(HTTPException):
+            main.delete_budget_year_row(2026, self.spesa, "Expenses", "EUR", self.s)
+
     def test_anno_vuoto_o_uguale_rifiutati(self):
         for campi, codice in [({"source_year": 2024}, "budgetNothingToCopy"), ({"target_year": 2025}, "budgetPeriodsEqual")]:
             with self.assertRaises(HTTPException) as errore:

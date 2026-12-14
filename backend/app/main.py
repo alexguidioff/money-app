@@ -4241,7 +4241,8 @@ def _id_categoria(session: Session, *, category_id: int | None, nome: str | None
     return categoria_da_nome(session, risolto)
 
 
-def _categoria_di_budget(session: Session, category_id: int | None, nome: str | None) -> int:
+def _categoria_di_budget(session: Session, category_id: int | None, nome: str | None,
+                         budget_type: str | None = None) -> int:
     """L'id della categoria di una riga di budget.
 
     Una riga di budget senza categoria non vuol dire niente - "quanto ho
@@ -4250,13 +4251,30 @@ def _categoria_di_budget(session: Session, category_id: int | None, nome: str | 
     categoria che non esiste ancora e' un modo normale di pianificare prima di
     spendere, ed e' quello che fa l'import del foglio di budget.
     """
+    # Il verso della categoria deve essere quello del budget: una categoria di
+    # spesa nel piano delle entrate gonfia le entrate pianificate senza che
+    # niente lo dica. E' successo con Utilities nelle entrate del 2027.
+    verso = {"Expenses": "expense", "Income": "income"}.get(budget_type or "")
     if category_id is not None:
-        if session.get(Category, category_id) is None:
+        riga = session.get(Category, category_id)
+        if riga is None:
             raise HTTPException(status_code=404, detail="categoryNotFound")
+        if verso and riga.scope != verso:
+            raise HTTPException(status_code=422, detail="budgetCategoryWrongType")
         return category_id
-    categoria = categoria_da_nome(session, (nome or "").strip())
+    nome = (nome or "").strip()
+    esisteva = bool(nome) and session.scalar(
+        select(func.count(Category.id)).where(func.lower(Category.name) == nome.lower())) > 0
+    categoria = categoria_da_nome(session, nome)
     if categoria is None:
         raise HTTPException(status_code=422, detail="categoryRequired")
+    if verso:
+        riga = session.get(Category, categoria)
+        if not esisteva:
+            # Un nome nuovo nasce nel verso del piano in cui lo si scrive.
+            riga.scope = verso
+        elif riga.scope != verso:
+            raise HTTPException(status_code=422, detail="budgetCategoryWrongType")
     return categoria
 
 
@@ -4270,7 +4288,7 @@ def _check_budget_type(budget_type: str) -> str:
 def create_budget(payload: BudgetCreatePayload, session: Session = Depends(get_session)):
     """Crea la voce di budget di una categoria per un periodo."""
     budget_type = _check_budget_type(payload.budget_type)
-    categoria_id = _categoria_di_budget(session, payload.categoryId, payload.category)
+    categoria_id = _categoria_di_budget(session, payload.categoryId, payload.category, budget_type)
     # Il risparmio effettivo e' un numero solo - quello che resta delle entrate -
     # e non si puo' spalmare fra piu' categorie senza inventarselo. Una seconda
     # categoria mostrerebbe per sempre "pianificato X, effettivo zero", che e'
@@ -4309,7 +4327,7 @@ def update_budget(budget_id: int, payload: BudgetUpdatePayload, session: Session
         raise HTTPException(status_code=404, detail=f"Budget {budget_id} non trovato")
     _rifiuta_savings(plan.budget_type)
     if payload.category is not None or payload.categoryId is not None:
-        plan.category_id = _categoria_di_budget(session, payload.categoryId, payload.category)
+        plan.category_id = _categoria_di_budget(session, payload.categoryId, payload.category, plan.budget_type)
     if payload.amount is not None:
         plan.amount = _to_decimal(payload.amount, "amount", allow_negative=False)
     # La valuta di una riga non si cambia: una riga che cambia valuta e' un'altra
@@ -4339,6 +4357,31 @@ def delete_budget(budget_id: int, session: Session = Depends(get_session)):
     sync_savings_plan(session, period, currency)
     session.commit()
     return {"success": True, "deleted_id": budget_id}
+
+
+@app.delete("/api/budget-annual")
+def delete_budget_year_row(year: int, category_id: int, budget_type: str = "Expenses",
+                           currency: str = BASE_CURRENCY, session: Session = Depends(get_session)):
+    """Toglie una categoria dal piano di un anno: i suoi dodici mesi insieme.
+
+    La vista annuale non aveva modo di farlo, e quella mensile toglie un mese
+    alla volta. Solo nella valuta che si sta leggendo, come la copia.
+    """
+    budget_type = _check_budget_type(budget_type)
+    _rifiuta_savings(budget_type)
+    currency = _valuta(currency)
+    righe = session.scalars(select(BudgetPlan).where(
+        extract("year", BudgetPlan.period) == year, BudgetPlan.budget_type == budget_type,
+        BudgetPlan.category_id == category_id, BudgetPlan.currency == currency)).all()
+    if not righe:
+        raise HTTPException(status_code=404, detail="budgetNothingToDelete")
+    for riga in righe:
+        session.delete(riga)
+    session.flush()
+    for mese in range(1, 13):
+        sync_savings_plan(session, _budget_period(year, mese), currency)
+    session.commit()
+    return {"success": True, "deleted": len(righe)}
 
 
 @app.post("/api/budgets/copy")
@@ -4420,7 +4463,7 @@ def bulk_budget(payload: BudgetBulkPayload, session: Session = Depends(get_sessi
     budget_type = _check_budget_type(payload.budget_type)
     _rifiuta_savings(budget_type)
     currency = _valuta(payload.currency)
-    categoria_id = _categoria_di_budget(session, payload.categoryId, payload.category)
+    categoria_id = _categoria_di_budget(session, payload.categoryId, payload.category, budget_type)
     months = sorted({int(month) for month in payload.months})
     if not months:
         raise HTTPException(status_code=422, detail="Nessun mese selezionato")

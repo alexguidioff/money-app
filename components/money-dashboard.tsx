@@ -443,6 +443,7 @@ export type AnnualBudgetData = {
   year: number;
   items: Array<{
     category: string;
+    categoryId: number | null;
     categoryLabel: string;
     categoryGroup: string | null;
     months: Array<{ month: number; id: number | null; amount: number; actual: number }>;
@@ -1960,6 +1961,14 @@ function MoneyDashboardInner() {
     await loadData(undefined, ['budget', 'settings']);
   }
 
+  async function handleAnnualBudgetDelete(categoryId: number, label: string) {
+    if (!window.confirm(t('confirmDeleteBudgetYearRow', { category: label, year: String(selectedYear) }))) return;
+    const params = new URLSearchParams({ year: String(selectedYear), category_id: String(categoryId), budget_type: budgetType, currency: budgetCurrency });
+    const response = await fetch(`${apiUrl}/api/budget-annual?${params}`, { method: 'DELETE' });
+    if (!response.ok) throw new MessaggioUtente(await responseError(response, t, 'cannotSaveBudgetRow'));
+    await loadData(undefined, ['budget', 'settings']);
+  }
+
   async function handleAnnualBudgetCopy() {
     if (!window.confirm(t('confirmReplaceBudgetYear', { year: String(selectedYear), previous: String(selectedYear - 1) }))) return;
     const response = await fetch(`${apiUrl}/api/budgets/copy-year`, {
@@ -3083,6 +3092,7 @@ function MoneyDashboardInner() {
               onBudgetDelete={handleBudgetDelete}
               onBudgetCopy={handleBudgetCopy}
               onAnnualBudgetCopy={handleAnnualBudgetCopy}
+              onAnnualBudgetDelete={handleAnnualBudgetDelete}
               onAnnualBudgetApply={handleAnnualBudgetApply}
               onGoalSave={handleGoalSave}
               onGoalDelete={handleGoalDelete}
@@ -3737,6 +3747,7 @@ function SectionView({
   onBudgetDelete,
   onBudgetCopy,
   onAnnualBudgetCopy,
+  onAnnualBudgetDelete,
   onAnnualBudgetApply,
   onGoalSave,
   onGoalDelete,
@@ -3841,6 +3852,7 @@ function SectionView({
   onBudgetDelete: (id: number) => Promise<void>;
   onBudgetCopy: (mode: 'month' | 'year') => Promise<void>;
   onAnnualBudgetCopy: () => Promise<void>;
+  onAnnualBudgetDelete: (categoryId: number, label: string) => Promise<void>;
   onAnnualBudgetApply: (category: string, months: number[], amount: number, categoryGroup?: string | null) => Promise<void>;
   onGoalSave: (goalId: number | null, payload: Record<string, string | number | null>) => Promise<void>;
   onGoalDelete: (goal: GoalData) => Promise<void>;
@@ -4220,7 +4232,7 @@ function SectionView({
           {period.scope === 'month' ? <>
             <BudgetPlanMonthTotals data={budgetData} budgetType={budgetType} calculations={calculationData} year={selectedYear} month={selectedMonth} />
             {budgetType === 'Savings' ? <BudgetBalanceCard balance={budgetData.balance} scope="month" /> : <BudgetEditor data={budgetData} canEdit={canEditBudgetYear} editableYears={editableBudgetYears} budgetType={budgetType} suggestions={budgetSuggestions} onUpdate={onBudgetUpdate} onCreate={onBudgetCreate} onDelete={onBudgetDelete} onCopy={onBudgetCopy} categorieDelVerso={settingsData.categoriesByType[budgetType] ?? []} albero={settingsData.categoryTree} padreDi={padreDiCategoria} />}
-          </> : budgetType === 'Savings' ? <><BudgetBalanceCard balance={annualBudgetData.balance} scope="year" /><AnnualSavingsTable data={annualBudgetData} /></> : <AnnualBudgetEditor data={annualBudgetData} padreDi={padreDiCategoria} onApply={onAnnualBudgetApply} canEdit={canEditBudgetYear} onCopy={onAnnualBudgetCopy} />}
+          </> : budgetType === 'Savings' ? <><BudgetBalanceCard balance={annualBudgetData.balance} scope="year" /><AnnualSavingsTable data={annualBudgetData} /></> : <AnnualBudgetEditor data={annualBudgetData} padreDi={padreDiCategoria} onApply={onAnnualBudgetApply} canEdit={canEditBudgetYear} onCopy={onAnnualBudgetCopy} onDelete={onAnnualBudgetDelete} />}
         </div>}
         </>}
         {/* L'albero delle categorie sta qui e non fra le preferenze: si spacca
@@ -4483,7 +4495,7 @@ function BudgetTrendsView({ data, budgetType, loading }: { data: BudgetTrendsDat
   </div>;
 }
 
-function AnnualBudgetEditor({ data, padreDi, onApply, canEdit, onCopy }: { data: AnnualBudgetData; padreDi: Record<string, string>; onApply: (category: string, months: number[], amount: number, categoryGroup?: string | null) => Promise<void>; canEdit: boolean; onCopy: () => Promise<void> }) {
+function AnnualBudgetEditor({ data, padreDi, onApply, canEdit, onCopy, onDelete }: { data: AnnualBudgetData; padreDi: Record<string, string>; onApply: (category: string, months: number[], amount: number, categoryGroup?: string | null) => Promise<void>; canEdit: boolean; onCopy: () => Promise<void>; onDelete: (categoryId: number, label: string) => Promise<void> }) {
   const { t, monthNamesShort } = useI18n();
   const { soldi, compatto } = useSoldiBudget();
   const [category, setCategory] = useState('');
@@ -4491,7 +4503,7 @@ function AnnualBudgetEditor({ data, padreDi, onApply, canEdit, onCopy }: { data:
   const [months, setMonths] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const effectiveCategory = category || data.items[0]?.category || '';
+  const effectiveCategory = data.items.some((item) => item.category === category) ? category : data.items[0]?.category || '';
   const padreDiVoce = (nome: string) => padreDi[nome.trim().toLowerCase()] ?? null;
   // Le righe si raggruppano per padre tenendo l'ordine in cui arrivano: la
   // tabella ripete cosi' la gerarchia della vista Categorie, invece di essere
@@ -4513,7 +4525,7 @@ function AnnualBudgetEditor({ data, padreDi, onApply, canEdit, onCopy }: { data:
     }
     return ordine;
   }, [data.items, padreDi]);
-  const rigaPiano = (item: AnnualBudgetData['items'][number], figlio: boolean, testata = false) => <tr key={item.category} className={testata ? 'bg-[var(--money-superficie-tenue)]' : undefined}><td className={`sticky left-0 z-10 px-4 py-2 ${testata ? 'bg-[var(--money-superficie-tenue)] text-[11px] font-semibold uppercase tracking-wide text-[var(--money-testo-tenue)]' : 'bg-[var(--money-superficie)] font-medium'}`}>{figlio && <span aria-hidden className="mr-2 inline-block h-3 w-px translate-y-0.5 bg-[var(--money-superficie-hover)]" />}{item.categoryLabel}</td>{item.months.map((month) => <td key={month.month} className="px-1.5 py-1.5"><input key={`${data.year}-${item.category}-${month.month}-${month.amount}`} aria-label={`${item.categoryLabel} ${monthNamesShort[month.month - 1]}`} type="number" min="0" step="0.01" defaultValue={month.amount.toFixed(2)} onBlur={(event) => void applyCell(event, item.category, month.month, month.amount, item.categoryGroup)} className="h-8 w-full rounded-md border border-transparent bg-[var(--money-superficie-tenue)] px-2 text-right tabular-nums outline-none hover:border-[var(--money-velo)]/10 focus:border-[var(--money-anello)]" /></td>)}<td className="px-4 py-2 text-right font-semibold">{soldi(item.plannedTotal)}</td></tr>;
+  const rigaPiano = (item: AnnualBudgetData['items'][number], figlio: boolean, testata = false) => <tr key={item.category} className={testata ? 'bg-[var(--money-superficie-tenue)]' : undefined}><td className={`sticky left-0 z-10 px-4 py-2 ${testata ? 'bg-[var(--money-superficie-tenue)] text-[11px] font-semibold uppercase tracking-wide text-[var(--money-testo-tenue)]' : 'bg-[var(--money-superficie)] font-medium'}`}><span className="flex items-center gap-1">{figlio && <span aria-hidden className="mr-2 inline-block h-3 w-px translate-y-0.5 bg-[var(--money-superficie-hover)]" />}<span className="truncate">{item.categoryLabel}</span>{item.categoryId !== null && <button type="button" disabled={!canEdit || busy} title={t('deleteBudgetYearRow')} aria-label={`${t('deleteBudgetYearRow')} ${item.categoryLabel}`} onClick={() => { const id = item.categoryId; if (id === null) return; setBusy(true); setError(''); void onDelete(id, item.categoryLabel).catch((errore) => setError(messaggioDaErrore(errore, 'cannotSaveBudgetRow', t))).finally(() => setBusy(false)); }} className="ml-auto shrink-0 rounded p-1 text-[var(--money-testo-tenue)] opacity-60 hover:bg-[var(--money-superficie-hover)] hover:text-[var(--money-allarme)] hover:opacity-100 disabled:pointer-events-none disabled:opacity-30"><Trash2 className="size-3.5" /></button>}</span></td>{item.months.map((month) => <td key={month.month} className="px-1.5 py-1.5"><input key={`${data.year}-${item.category}-${month.month}-${month.amount}`} aria-label={`${item.categoryLabel} ${monthNamesShort[month.month - 1]}`} type="number" min="0" step="0.01" defaultValue={month.amount.toFixed(2)} onBlur={(event) => void applyCell(event, item.category, month.month, month.amount, item.categoryGroup)} className="h-8 w-full rounded-md border border-transparent bg-[var(--money-superficie-tenue)] px-2 text-right tabular-nums outline-none hover:border-[var(--money-velo)]/10 focus:border-[var(--money-anello)]" /></td>)}<td className="px-4 py-2 text-right font-semibold">{soldi(item.plannedTotal)}</td></tr>;
   const selectedCategory = data.items.find((item) => item.category === effectiveCategory);
 
   async function applyMany(event: SyntheticEvent<HTMLFormElement>) {
