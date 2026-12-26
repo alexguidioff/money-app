@@ -65,6 +65,7 @@ import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChar
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { FlowChartCard } from '@/components/flow-chart';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import {
   Dialog,
@@ -3058,6 +3059,10 @@ function MoneyDashboardInner() {
                 </CardContent>
               </Card>
             </div>
+
+            {summaryBreakdown && <div className="mt-5">
+              <FlowChartCard income={summaryBreakdown.sections.income.categories} expenses={summaryBreakdown.sections.expenses.categories} currency={overviewCurrency} />
+            </div>}
 
             <div className="mt-5">
               <PeriodBreakdownTable breakdown={summaryBreakdown} currency={overviewCurrency} apiUrl={apiUrl} year={overviewYear} month={overviewMonth} />
