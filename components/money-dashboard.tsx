@@ -2874,32 +2874,31 @@ function MoneyDashboardInner() {
 
           <div className="mx-auto max-w-[1450px] px-4 py-7 sm:px-7 lg:px-9 lg:py-9">
             {activeSection === 'Panoramica' ? <>
-            <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="mb-5 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
               <div><p className="mb-1 text-sm font-medium text-[var(--money-testo-tenue)]">{t('panoramicaSubtitle')}</p><h1 className="flex items-center text-2xl font-semibold tracking-[-0.03em] sm:text-[30px]">{t('panoramicaGreeting', { name: displayName.split(/\s+/)[0] })}<PageHelp titolo="helpTitle" testo="helpPanoramica" dipendenza="helpPanoramicaDep" /></h1></div>
-              {/* Quattro controlli in una riga: cosa si guarda, in che valuta,
-                  di che periodo, e il pulsante che scrive. L'ordine e' quello in
-                  cui si legge la pagina - prima la vista, poi la moneta, poi il
-                  tempo - e il periodo si prende una riga sola (`compact`) perche'
-                  qui accanto ci sono altre tre cose da mostrare. */}
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <TabStrip label={t('section')} value={overviewView} onChange={setOverviewView}
-                  options={[['panoramica', t('overviewToggle')], ['analisi', t('analysisToggle')]] as const} />
-                {/* Solo le valute di cui l'app conosce il cambio, e solo se ce
-                    n'e' piu' di una: con il solo euro la scelta non e' una
-                    scelta, e una pillola unica e' un pulsante che non fa niente. */}
-                {overviewView === 'panoramica' && valuteDellaVista.length > 1 && <TabStrip variant="pillole" label={t('currency')} value={overviewCurrency}
-                  options={valuteDellaVista.map((codice) => [codice, codice] as const)}
-                  onChange={(codice) => void handleSettingChange('overview_currency', codice)} />}
-                {overviewView === 'panoramica' && <PeriodSelector
-                  compact
-                  value={period}
-                  years={settingsData.options.overviewYears}
-                  onChange={setPeriod}
-                  compareTo={overviewCompareTo}
-                  onCompareToChange={setOverviewCompareTo}
-                />}
-                {overviewView === 'panoramica' && <Button className="h-10 rounded-xl bg-[var(--money-primary)] px-4 text-white hover:bg-[var(--money-primary-hover)]" onClick={openNewTransaction}><Plus className="size-4" /><span className="hidden sm:inline">{t('newTransaction')}</span></Button>}
-              </div>
+              {/* Come in Budget: il periodo sta accanto al titolo, perche' decide
+                  di cosa parla tutta la pagina. */}
+              {overviewView === 'panoramica' && <PeriodSelector
+                value={period}
+                years={settingsData.options.overviewYears}
+                onChange={setPeriod}
+                compareTo={overviewCompareTo}
+                onCompareToChange={setOverviewCompareTo}
+              />}
+            </div>
+            {/* E sotto, a sinistra cosa si guarda e in che valuta, a destra il
+                pulsante che scrive: le schede restano ferme passando da una
+                vista all'altra, anche se l'Andamento non ha ne' valuta ne' mese. */}
+            <div className="mb-7 flex flex-wrap items-center gap-2">
+              <TabStrip label={t('section')} value={overviewView} onChange={setOverviewView}
+                options={[['panoramica', t('overviewToggle')], ['analisi', t('analysisToggle')]] as const} />
+              {/* Solo le valute di cui l'app conosce il cambio, e solo se ce
+                  n'e' piu' di una: con il solo euro la scelta non e' una
+                  scelta, e una pillola unica e' un pulsante che non fa niente. */}
+              {overviewView === 'panoramica' && valuteDellaVista.length > 1 && <TabStrip variant="barra" label={t('currency')} value={overviewCurrency}
+                options={valuteDellaVista.map((codice) => [codice, codice] as const)}
+                onChange={(codice) => void handleSettingChange('overview_currency', codice)} />}
+              {overviewView === 'panoramica' && <Button className="h-10 w-full sm:ml-auto sm:w-auto rounded-xl bg-[var(--money-primary)] px-4 text-white hover:bg-[var(--money-primary-hover)]" onClick={openNewTransaction}><Plus className="size-4" />{t('newTransaction')}</Button>}
             </div>
 
             {overviewView === 'analisi' ? (
@@ -3595,15 +3594,12 @@ function MoneyDashboardInner() {
   );
 }
 
-function PeriodSelector({ value: periodoScelto, years, onChange, allowMonth = true, allowYear = true, allowLast12 = false, compact = false, compareTo, onCompareToChange }: {
+function PeriodSelector({ value: periodoScelto, years, onChange, allowMonth = true, allowYear = true, allowLast12 = false, compareTo, onCompareToChange }: {
   value: PeriodSelection;
   years: string[];
   onChange: (period: PeriodSelection) => void;
   allowMonth?: boolean;
   allowYear?: boolean;
-  // Un menu solo al posto dei due (anno e mese), per le intestazioni che hanno
-  // altro da mostrare. Frecce, "Oggi", confronto e `move()` non se ne accorgono.
-  compact?: boolean;
   // Gli ultimi dodici mesi si offrono solo dove la pagina sa raccontarli: una
   // finestra che scorre non e' ne' un mese ne' un anno, e le pagine che
   // chiedono il secondo dei due non devono ritrovarsela addosso.
@@ -3642,31 +3638,15 @@ function PeriodSelector({ value: periodoScelto, years, onChange, allowMonth = tr
       onChange({ ...value, month: value.month + direction });
     }
   };
-  // Il menu compatto: "Ultimi 12 mesi" in cima, poi ogni anno dall'alto con
-  // dentro i suoi dodici mesi. Il valore e' `last12`, `y:2026` o `2026-10`.
-  const periodoCompatto = scope === 'last12' ? 'last12' : scope === 'year' ? `y:${value.year}` : `${value.year}-${String(value.month).padStart(2, '0')}`;
-  const scegliCompatto = (scelta: string) => {
-    if (scelta === 'last12') {
-      onChange({ ...value, scope: 'last12' });
-    } else if (scelta.startsWith('y:')) {
-      onChange({ ...value, year: Number(scelta.slice(2)), scope: 'year' });
-      // Un anno intero non ha un periodo precedente con cui confrontarsi.
-      if (compareTo === 'prior_period') onCompareToChange?.('prior_year');
-    } else {
-      const [anno, mese] = scelta.split('-').map(Number);
-      onChange({ ...value, year: anno, month: mese, scope: 'month' });
-    }
-  };
   return <div role="toolbar" aria-label={t('period')} tabIndex={0} onKeyDown={(event) => { if (event.target !== event.currentTarget) return; if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); move(event.key === 'ArrowLeft' ? -1 : 1); } }} className="flex flex-wrap items-center gap-1 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--money-primary)]/40">
-    <div className="flex flex-nowrap items-center gap-1">
+    <div className="flex w-full flex-nowrap items-center gap-1 sm:w-auto">
     <button type="button" aria-label={t('previousPeriod')} onClick={() => move(-1)} disabled={atMin} className="grid size-10 shrink-0 place-items-center rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] text-[var(--money-testo-muto)] shadow-sm shadow-black/[0.02] transition hover:bg-[var(--money-superficie-hover)] disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="size-4" /></button>
-    {compact ? <label className="relative"><span className="sr-only">{t('period')}</span><select aria-label={t('period')} value={periodoCompatto} onChange={(event) => scegliCompatto(event.target.value)} className="h-10 appearance-none rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] py-0 pl-3.5 pr-9 text-sm font-medium shadow-sm outline-none focus:border-[var(--money-anello)]">{allowLast12 && <option value="last12">{t('analysisPeriodLast12')}</option>}{[...availableYears].reverse().map((anno) => <optgroup key={anno} label={String(anno)}>{allowYear && <option value={`y:${anno}`}>{String(anno)}</option>}{allowMonth && monthNames.map((nome, indice) => <option key={nome} value={`${anno}-${String(indice + 1).padStart(2, '0')}`}>{formatPeriodRef(monthNames, anno, indice + 1)}</option>)}</optgroup>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[var(--money-velo)]/45" /></label> : <>
-    <label className="relative"><span className="sr-only">{t('year')}</span><select aria-label={t('year')} value={scope === 'last12' ? 'last12' : value.year} onChange={(event) => onChange(event.target.value === 'last12' ? { ...value, scope: 'last12' } : { ...value, year: Number(event.target.value), scope: 'year' })} className="h-10 appearance-none rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] py-0 pl-3.5 pr-9 text-sm font-medium shadow-sm outline-none focus:border-[var(--money-anello)]">{allowLast12 && <option value="last12">{t('analysisPeriodLast12')}</option>}{availableYears.map((year) => <option key={year} value={year}>{year}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[var(--money-velo)]/45" /></label>
-    {allowMonth && <label className="relative"><span className="sr-only">{t('period')}</span><select aria-label={t('period')} value={scope === 'year' ? 'year' : value.month} onChange={(event) => { const annual = event.target.value === 'year'; onChange({ ...value, scope: annual ? 'year' : 'month', month: annual ? value.month : Number(event.target.value) }); if (annual && compareTo === 'prior_period') onCompareToChange?.('prior_year'); }} className="h-10 appearance-none rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] py-0 pl-3.5 pr-9 text-sm font-medium shadow-sm outline-none focus:border-[var(--money-anello)]">{allowYear && <option value="year">{t('wholeYear')}</option>}{monthNames.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[var(--money-velo)]/45" /></label>}</>}
+    <label className="relative"><span className="sr-only">{t('year')}</span><select aria-label={t('year')} value={scope === 'last12' ? 'last12' : value.year} onChange={(event) => onChange(event.target.value === 'last12' ? { ...value, scope: 'last12' } : { ...value, year: Number(event.target.value), scope: 'year' })} className="h-10 appearance-none rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] w-full truncate py-0 pl-3 pr-7 text-sm sm:pl-3.5 sm:pr-9 font-medium shadow-sm outline-none focus:border-[var(--money-anello)]">{allowLast12 && <option value="last12">{t('analysisPeriodLast12')}</option>}{availableYears.map((year) => <option key={year} value={year}>{year}</option>)}</select><ChevronDown className="pointer-events-none absolute right-2 top-1/2 sm:right-3 size-4 -translate-y-1/2 text-[var(--money-velo)]/45" /></label>
+    {allowMonth && <label className="relative min-w-0 flex-1 sm:flex-none"><span className="sr-only">{t('period')}</span><select aria-label={t('period')} value={scope === 'year' ? 'year' : value.month} onChange={(event) => { const annual = event.target.value === 'year'; onChange({ ...value, scope: annual ? 'year' : 'month', month: annual ? value.month : Number(event.target.value) }); if (annual && compareTo === 'prior_period') onCompareToChange?.('prior_year'); }} className="h-10 appearance-none rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] w-full truncate py-0 pl-3 pr-7 text-sm sm:pl-3.5 sm:pr-9 font-medium shadow-sm outline-none focus:border-[var(--money-anello)]">{allowYear && <option value="year">{t('wholeYear')}</option>}{monthNames.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}</select><ChevronDown className="pointer-events-none absolute right-2 top-1/2 sm:right-3 size-4 -translate-y-1/2 text-[var(--money-velo)]/45" /></label>}
     <button type="button" aria-label={t('nextPeriod')} onClick={() => move(1)} disabled={atMax} className="grid size-10 shrink-0 place-items-center rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] text-[var(--money-testo-muto)] shadow-sm shadow-black/[0.02] transition hover:bg-[var(--money-superficie-hover)] disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="size-4" /></button>
-    <button type="button" onClick={() => onChange({ year: OGGI.getFullYear(), month: OGGI.getMonth() + 1, scope: allowMonth ? 'month' : value.scope })} disabled={scope === 'last12' || (allowMonth ? scope === 'month' && value.year === OGGI.getFullYear() && value.month === OGGI.getMonth() + 1 : value.year === OGGI.getFullYear())} className="h-10 rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] px-3 text-sm font-medium text-[var(--money-testo-muto)] shadow-sm hover:bg-[var(--money-superficie-hover)] disabled:opacity-40">{t('today')}</button>
+    <button type="button" onClick={() => onChange({ year: OGGI.getFullYear(), month: OGGI.getMonth() + 1, scope: allowMonth ? 'month' : value.scope })} disabled={scope === 'last12' || (allowMonth ? scope === 'month' && value.year === OGGI.getFullYear() && value.month === OGGI.getMonth() + 1 : value.year === OGGI.getFullYear())} className="h-10 shrink-0 rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] px-3 text-sm font-medium text-[var(--money-testo-muto)] shadow-sm hover:bg-[var(--money-superficie-hover)] disabled:opacity-40">{t('today')}</button>
     </div>
-    {compareTo !== undefined && onCompareToChange && <label className="relative ml-1"><span className="sr-only">{t('compareWith')}</span><select aria-label={t('compareWith')} value={compareTo} onChange={(event) => onCompareToChange(event.target.value as 'none' | 'prior_period' | 'prior_year')} className="h-10 appearance-none rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] py-0 pl-3.5 pr-9 text-sm font-medium shadow-sm outline-none focus:border-[var(--money-anello)]"><option value="prior_year">{scope === 'year' ? t('priorYear') : t('vsSamePeriodPriorYear', { unit: t('monthUnit') })}</option>{scope === 'month' && <option value="prior_period">{t('vsPriorPeriod', { label: t('priorMonth').toLowerCase() })}</option>}<option value="none">{t('noComparisonOption')}</option></select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[var(--money-velo)]/45" /></label>}
+    {compareTo !== undefined && onCompareToChange && <label className="relative sm:ml-1"><span className="sr-only">{t('compareWith')}</span><select aria-label={t('compareWith')} value={compareTo} onChange={(event) => onCompareToChange(event.target.value as 'none' | 'prior_period' | 'prior_year')} className="h-10 appearance-none rounded-xl border border-[var(--money-velo)]/7 bg-[var(--money-superficie)] w-full truncate py-0 pl-3 pr-7 text-sm sm:pl-3.5 sm:pr-9 font-medium shadow-sm outline-none focus:border-[var(--money-anello)]"><option value="prior_year">{scope === 'year' ? t('priorYear') : t('vsSamePeriodPriorYear', { unit: t('monthUnit') })}</option>{scope === 'month' && <option value="prior_period">{t('vsPriorPeriod', { label: t('priorMonth').toLowerCase() })}</option>}<option value="none">{t('noComparisonOption')}</option></select><ChevronDown className="pointer-events-none absolute right-2 top-1/2 sm:right-3 size-4 -translate-y-1/2 text-[var(--money-velo)]/45" /></label>}
     <output className="sr-only" aria-live="polite">{t('selectedPeriodAnnouncement', { period: periodLabel })}</output>
   </div>;
 }
@@ -4138,18 +4118,17 @@ function SectionView({
                 testo. In una griglia a colonne fisse ogni filtro in piu' andava a capo
                 sotto la ricerca e ne prendeva la larghezza. */}
             <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--money-velo)]/35" /><Input aria-label={t('searchInMovements')} value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} className="h-10 bg-[var(--money-superficie-tenue)] pl-9" placeholder={t('searchInMovementsPlaceholder')} />{searchQuery && <button aria-label={t('clearSearch')} onClick={() => onSearchChange('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--money-velo)]/40 hover:text-[var(--money-velo)]"><X className="size-4" /></button>}</div>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-              <FilterSelect pillola label={t('year')} value={yearFilter} onChange={setYearFilter} options={[["all", t('allYears')], ...transactionYears.map((year) => [year, year] as [string, string])]} />
-              <FilterSelect pillola label={t('filterByPeriod')} value={monthFilter} onChange={setMonthFilter} options={[["all", t('allMonths')], ...monthNames.map((name, index) => [String(index + 1).padStart(2, '0'), name] as [string, string])]} />
-              <FilterSelect pillola label={t('filterByType')} value={transactionTypeFilter} onChange={setTransactionTypeFilter} options={[["all", t('allTypes')], ["Income", t('incomeType')], ["Expenses", t('expensesType')], ["Transfers", t('transfersType')], ["Investment", t('investmentType')], ["Debt", t('debtTypeMovement')]]} />
-              <FilterSelect pillola label={t('filterByAccount')} value={accountFilter} onChange={setAccountFilter} options={[["all", t('allAccounts')], ...accounts.map((account) => [account.name, account.name] as [string, string])]} />
-              <FilterSelect pillola label={t('filterByBudget')} value={budgetFilter} onChange={setBudgetFilter} options={[["all", t('budgetFilterAll')], ["in", t('budgetFilterIn')], ["out", t('budgetFilterOut')]]} />
-              {transactionGoals.length > 0 && <FilterSelect pillola label={t('filterByGoal')} value={goalFilter} onChange={setGoalFilter} options={[["all", t('allGoals')], ["-", t('withoutGoal')], ...transactionGoals.map((nome) => [nome, nome] as [string, string])]} />}
+            <FilterRow attivi={filtriAttivi} onClear={azzeraFiltri}>
+              <FilterSelect label={t('year')} value={yearFilter} onChange={setYearFilter} options={[["all", t('allYears')], ...transactionYears.map((year) => [year, year] as [string, string])]} />
+              <FilterSelect label={t('filterByPeriod')} value={monthFilter} onChange={setMonthFilter} options={[["all", t('allMonths')], ...monthNames.map((name, index) => [String(index + 1).padStart(2, '0'), name] as [string, string])]} />
+              <FilterSelect label={t('filterByType')} value={transactionTypeFilter} onChange={setTransactionTypeFilter} options={[["all", t('allTypes')], ["Income", t('incomeType')], ["Expenses", t('expensesType')], ["Transfers", t('transfersType')], ["Investment", t('investmentType')], ["Debt", t('debtTypeMovement')]]} />
+              <FilterSelect label={t('filterByAccount')} value={accountFilter} onChange={setAccountFilter} options={[["all", t('allAccounts')], ...accounts.map((account) => [account.name, account.name] as [string, string])]} />
+              <FilterSelect label={t('filterByBudget')} value={budgetFilter} onChange={setBudgetFilter} options={[["all", t('budgetFilterAll')], ["in", t('budgetFilterIn')], ["out", t('budgetFilterOut')]]} />
+              {transactionGoals.length > 0 && <FilterSelect label={t('filterByGoal')} value={goalFilter} onChange={setGoalFilter} options={[["all", t('allGoals')], ["-", t('withoutGoal')], ...transactionGoals.map((nome) => [nome, nome] as [string, string])]} />}
               {/* Gli eventi chiusi restano filtrabili: le spese di un viaggio
                   finito si riguardano, ed e' il server a metterli in fondo. */}
-              {transactionEvents.length > 0 && <FilterSelect pillola label={t('eventField')} value={eventFilter} onChange={setEventFilter} options={[["all", t('eventAll')], ...transactionEvents.map((evento) => [String(evento.id), evento.name] as [string, string])]} />}
-              {filtriAttivi && <button type="button" onClick={azzeraFiltri} className="inline-flex h-9 items-center justify-center gap-1 rounded-full px-3 text-xs font-medium text-[var(--money-testo-tenue)] transition hover:bg-[var(--money-superficie-hover)] hover:text-[var(--money-testo)]"><X className="size-3.5" />{t('clearFilters')}</button>}
-            </div>
+              {transactionEvents.length > 0 && <FilterSelect label={t('eventField')} value={eventFilter} onChange={setEventFilter} options={[["all", t('eventAll')], ...transactionEvents.map((evento) => [String(evento.id), evento.name] as [string, string])]} />}
+            </FilterRow>
           </CardHeader>
           {/* Fra i filtri e l'elenco: un filo sopra la separa dall'intestazione,
               e il bottone va a destra perche' agisce su cio' che sta sotto,
@@ -4227,12 +4206,12 @@ function SectionView({
               Categorie l'albero mostra spese ed entrate insieme, quindi non
               filtra niente. Lasciarlo acceso li' vuol dire mostrare un comando
               che non cambia quello che si sta guardando. */}
-          {VISTE_CON_TIPO.includes(budgetView) && <TabStrip variant="pillole" label={t('type')} value={budgetType} onChange={onBudgetTypeChange}
+          {VISTE_CON_TIPO.includes(budgetView) && <TabStrip variant="barra" label={t('type')} value={budgetType} onChange={onBudgetTypeChange}
             options={[['Expenses', t('expensesType')], ['Income', t('incomeType')], ['Savings', t('savingsType')]] as const} />}
           {/* Le valute si mostrano solo a chi ne usa piu' d'una. Con una sola
               il comando non cambierebbe niente, ed e' un comando in meno che
               chi ha un conto solo in euro si trova davanti senza motivo. */}
-          {VISTE_CON_TIPO.includes(budgetView) && valuteDelBudget.length > 1 && <TabStrip variant="pillole" label={t('currency')} value={budgetCurrency} onChange={onBudgetCurrencyChange}
+          {VISTE_CON_TIPO.includes(budgetView) && valuteDelBudget.length > 1 && <TabStrip variant="barra" label={t('currency')} value={budgetCurrency} onChange={onBudgetCurrencyChange}
             options={valuteDelBudget.map((codice) => [codice, codice] as const)} />}
           <TabStrip label={t('budget')} value={budgetView} onChange={onBudgetViewChange}
             options={[['dashboard', t('budgetTabDashboard')], ['trends', t('budgetTabTrends')], ['plan', t('budgetTabPlan')], ['categories', t('budgetTabCategories')], ['entrateTardive', t('budgetTabLateIncome')]] as const} />
@@ -4309,15 +4288,22 @@ function SectionView({
   );
 }
 
-/* `pillola` e' la forma della pagina Movimenti: larga quanto la scelta (dove il
-   browser sa farlo, altrimenti quanto la voce piu' lunga, col tetto), e marcata
-   quando filtra davvero qualcosa. */
-function FilterSelect({ label, value, options, onChange, pillola = false }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void; pillola?: boolean }) {
-  const voci = options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>);
-  if (!pillola) return <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className="h-10 min-w-0 rounded-lg border border-input bg-[var(--money-superficie-tenue)] px-2.5 text-sm outline-none focus:border-ring">{voci}</select>;
+/* I filtri di un elenco: una riga di pillole, e il modo di toglierli tutti solo
+   quando ce n'e' almeno uno. */
+function FilterRow({ attivi, onClear, children }: { attivi: boolean; onClear: () => void; children: ReactNode }) {
+  const { t } = useI18n();
+  return <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+    {children}
+    {attivi && <button type="button" onClick={onClear} className="inline-flex h-9 items-center justify-center gap-1 rounded-full px-3 text-xs font-medium text-[var(--money-testo-tenue)] transition hover:bg-[var(--money-superficie-hover)] hover:text-[var(--money-testo)]"><X className="size-3.5" />{t('clearFilters')}</button>}
+  </div>;
+}
+
+/* Larga quanto la scelta (dove il browser sa farlo, altrimenti quanto la voce
+   piu' lunga, col tetto), e marcata quando filtra davvero qualcosa. */
+function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
   const attiva = value !== 'all';
   return <span className="relative inline-flex min-w-0 sm:max-w-44">
-    <select aria-label={label} title={label} value={value} onChange={(event) => onChange(event.target.value)} className={`h-9 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border pl-3.5 pr-8 text-xs outline-none transition [field-sizing:content] hover:bg-[var(--money-superficie-hover)] focus:border-ring ${attiva ? 'border-[var(--money-testo)] bg-[var(--money-superficie-hover)] font-semibold text-[var(--money-testo)]' : 'border-input bg-[var(--money-superficie-tenue)] text-[var(--money-testo-tenue)]'}`}>{voci}</select>
+    <select aria-label={label} title={label} value={value} onChange={(event) => onChange(event.target.value)} className={`h-9 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border pl-3.5 pr-8 text-xs outline-none transition [field-sizing:content] hover:bg-[var(--money-superficie-hover)] focus:border-ring ${attiva ? 'border-[var(--money-testo)] bg-[var(--money-superficie-hover)] font-semibold text-[var(--money-testo)]' : 'border-input bg-[var(--money-superficie-tenue)] text-[var(--money-testo-tenue)]'}`}>{options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}</select>
     <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--money-testo-tenue)]" />
   </span>;
 }
@@ -6086,17 +6072,18 @@ function InvestmentsView({ dashboard, ledger, allocation, apiUrl, onQuotesChange
               <CardTitle className="text-[17px]">{t('portfolioOperations')}</CardTitle>
               <p className="mt-1 text-xs text-[var(--money-testo-tenue)]">{t('resultsOfTotal', { count: filteredLedger.length, total: ledger.length })}</p>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(190px,1fr)_150px_180px_130px_150px]">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--money-velo)]/35" />
-                <Input aria-label={t('searchInLedger')} value={ledgerSearchQuery} onChange={(event) => setLedgerSearchQuery(event.target.value)} className="h-10 bg-[var(--money-superficie-tenue)] pl-9" placeholder={t('searchInLedgerPlaceholder')} />
-                {ledgerSearchQuery && <button aria-label={t('clearSearch')} onClick={() => setLedgerSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--money-velo)]/40 hover:text-[var(--money-velo)]"><X className="size-4" /></button>}
-              </div>
-              <FilterSelect label={t('filterByType')} value={ledgerTypeFilter} onChange={setLedgerTypeFilter} options={[['all', t('allTypes')], ...(Object.keys(LEDGER_TYPE_LABEL) as LedgerOperationType[]).map((tipo) => [tipo, t(LEDGER_TYPE_LABEL[tipo])] as [string, string])]} />
-              <FilterSelect label={t('filterByInstrument')} value={ledgerInstrumentFilter} onChange={setLedgerInstrumentFilter} options={[['all', t('allInstruments')], ...ledgerInstruments.map((name) => [name, name] as [string, string])]} />
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--money-velo)]/35" />
+              <Input aria-label={t('searchInLedger')} value={ledgerSearchQuery} onChange={(event) => setLedgerSearchQuery(event.target.value)} className="h-10 bg-[var(--money-superficie-tenue)] pl-9" placeholder={t('searchInLedgerPlaceholder')} />
+              {ledgerSearchQuery && <button aria-label={t('clearSearch')} onClick={() => setLedgerSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--money-velo)]/40 hover:text-[var(--money-velo)]"><X className="size-4" /></button>}
+            </div>
+            <FilterRow attivi={[ledgerYearFilter, ledgerMonthFilter, ledgerTypeFilter, ledgerInstrumentFilter].some((valore) => valore !== 'all')}
+              onClear={() => { for (const azzera of [setLedgerYearFilter, setLedgerMonthFilter, setLedgerTypeFilter, setLedgerInstrumentFilter]) azzera('all'); }}>
               <FilterSelect label={t('year')} value={ledgerYearFilter} onChange={setLedgerYearFilter} options={[['all', t('allYears')], ...ledgerYears.map((year) => [year, year] as [string, string])]} />
               <FilterSelect label={t('filterByPeriod')} value={ledgerMonthFilter} onChange={setLedgerMonthFilter} options={[['all', t('allMonths')], ...monthNames.map((name, index) => [String(index + 1).padStart(2, '0'), name] as [string, string])]} />
-            </div>
+              <FilterSelect label={t('filterByType')} value={ledgerTypeFilter} onChange={setLedgerTypeFilter} options={[['all', t('allTypes')], ...(Object.keys(LEDGER_TYPE_LABEL) as LedgerOperationType[]).map((tipo) => [tipo, t(LEDGER_TYPE_LABEL[tipo])] as [string, string])]} />
+              <FilterSelect label={t('filterByInstrument')} value={ledgerInstrumentFilter} onChange={setLedgerInstrumentFilter} options={[['all', t('allInstruments')], ...ledgerInstruments.map((name) => [name, name] as [string, string])]} />
+            </FilterRow>
           </CardHeader>
           <CardContent className="p-0">
             {filteredLedger.length ? (
