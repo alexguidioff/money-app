@@ -4083,6 +4083,12 @@ function SectionView({
   const [movementsView, setMovementsView] = useState<'list' | 'recurring' | 'rules'>('list');
   // Il periodo scelto e' il mese corrente? Solo li' le azioni sui conti hanno
   // senso: piu' indietro i saldi sono quelli di allora e non si modificano.
+  const filtriAttivi = incompleteOnly
+    || [transactionTypeFilter, accountFilter, goalFilter, eventFilter, yearFilter, monthFilter, budgetFilter].some((valore) => valore !== 'all');
+  const azzeraFiltri = () => {
+    for (const azzera of [setTransactionTypeFilter, setAccountFilter, setGoalFilter, setEventFilter, setYearFilter, setMonthFilter, setBudgetFilter]) azzera('all');
+    setIncompleteOnly(false);
+  };
   const alPresente = selectedYear === OGGI.getFullYear() && selectedMonth === OGGI.getMonth() + 1;
   // Gli anni su cui il budget e' editabile li decide l'utente in Impostazioni.
   // Derivarne l'intervallo da li' evita di tenere hard-coded il 2024..2027 in
@@ -4128,17 +4134,21 @@ function SectionView({
           <CardHeader className="gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><CardTitle className="text-[17px]">{t('allMovements')}</CardTitle><p className="mt-1 text-xs text-[var(--money-testo-tenue)]">{t('resultsOfTotal', { count: movimenti.length, total: totaleMovimenti })}</p></div>
               {saldoConto && <div className="text-right"><p className="text-xs text-[var(--money-testo-tenue)]">{t('accountBalanceToday')} · {saldoConto.name}</p><p className="text-lg font-semibold tabular-nums">{formatMoney(saldoConto.value, saldoConto.currency ?? 'EUR')}</p></div>}</div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(190px,1fr)_150px_180px_130px_150px]">
-              <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--money-velo)]/35" /><Input aria-label={t('searchInMovements')} value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} className="h-10 bg-[var(--money-superficie-tenue)] pl-9" placeholder={t('searchInMovementsPlaceholder')} />{searchQuery && <button aria-label={t('clearSearch')} onClick={() => onSearchChange('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--money-velo)]/40 hover:text-[var(--money-velo)]"><X className="size-4" /></button>}</div>
-              <FilterSelect label={t('filterByType')} value={transactionTypeFilter} onChange={setTransactionTypeFilter} options={[["all", t('allTypes')], ["Income", t('incomeType')], ["Expenses", t('expensesType')], ["Transfers", t('transfersType')], ["Investment", t('investmentType')], ["Debt", t('debtTypeMovement')]]} />
-              <FilterSelect label={t('filterByAccount')} value={accountFilter} onChange={setAccountFilter} options={[["all", t('allAccounts')], ...accounts.map((account) => [account.name, account.name] as [string, string])]} />
-              {transactionGoals.length > 0 && <FilterSelect label={t('filterByGoal')} value={goalFilter} onChange={setGoalFilter} options={[["all", t('allGoals')], ["-", t('withoutGoal')], ...transactionGoals.map((nome) => [nome, nome] as [string, string])]} />}
+            {/* La ricerca ha la sua riga; i filtri stanno sotto, larghi quanto il loro
+                testo. In una griglia a colonne fisse ogni filtro in piu' andava a capo
+                sotto la ricerca e ne prendeva la larghezza. */}
+            <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--money-velo)]/35" /><Input aria-label={t('searchInMovements')} value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} className="h-10 bg-[var(--money-superficie-tenue)] pl-9" placeholder={t('searchInMovementsPlaceholder')} />{searchQuery && <button aria-label={t('clearSearch')} onClick={() => onSearchChange('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--money-velo)]/40 hover:text-[var(--money-velo)]"><X className="size-4" /></button>}</div>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <FilterSelect pillola label={t('year')} value={yearFilter} onChange={setYearFilter} options={[["all", t('allYears')], ...transactionYears.map((year) => [year, year] as [string, string])]} />
+              <FilterSelect pillola label={t('filterByPeriod')} value={monthFilter} onChange={setMonthFilter} options={[["all", t('allMonths')], ...monthNames.map((name, index) => [String(index + 1).padStart(2, '0'), name] as [string, string])]} />
+              <FilterSelect pillola label={t('filterByType')} value={transactionTypeFilter} onChange={setTransactionTypeFilter} options={[["all", t('allTypes')], ["Income", t('incomeType')], ["Expenses", t('expensesType')], ["Transfers", t('transfersType')], ["Investment", t('investmentType')], ["Debt", t('debtTypeMovement')]]} />
+              <FilterSelect pillola label={t('filterByAccount')} value={accountFilter} onChange={setAccountFilter} options={[["all", t('allAccounts')], ...accounts.map((account) => [account.name, account.name] as [string, string])]} />
+              <FilterSelect pillola label={t('filterByBudget')} value={budgetFilter} onChange={setBudgetFilter} options={[["all", t('budgetFilterAll')], ["in", t('budgetFilterIn')], ["out", t('budgetFilterOut')]]} />
+              {transactionGoals.length > 0 && <FilterSelect pillola label={t('filterByGoal')} value={goalFilter} onChange={setGoalFilter} options={[["all", t('allGoals')], ["-", t('withoutGoal')], ...transactionGoals.map((nome) => [nome, nome] as [string, string])]} />}
               {/* Gli eventi chiusi restano filtrabili: le spese di un viaggio
                   finito si riguardano, ed e' il server a metterli in fondo. */}
-              {transactionEvents.length > 0 && <FilterSelect label={t('eventField')} value={eventFilter} onChange={setEventFilter} options={[["all", t('eventAll')], ...transactionEvents.map((evento) => [String(evento.id), evento.name] as [string, string])]} />}
-              <FilterSelect label={t('year')} value={yearFilter} onChange={setYearFilter} options={[["all", t('allYears')], ...transactionYears.map((year) => [year, year] as [string, string])]} />
-              <FilterSelect label={t('filterByPeriod')} value={monthFilter} onChange={setMonthFilter} options={[["all", t('allMonths')], ...monthNames.map((name, index) => [String(index + 1).padStart(2, '0'), name] as [string, string])]} />
-              <FilterSelect label={t('filterByBudget')} value={budgetFilter} onChange={setBudgetFilter} options={[["all", t('budgetFilterAll')], ["in", t('budgetFilterIn')], ["out", t('budgetFilterOut')]]} />
+              {transactionEvents.length > 0 && <FilterSelect pillola label={t('eventField')} value={eventFilter} onChange={setEventFilter} options={[["all", t('eventAll')], ...transactionEvents.map((evento) => [String(evento.id), evento.name] as [string, string])]} />}
+              {filtriAttivi && <button type="button" onClick={azzeraFiltri} className="inline-flex h-9 items-center justify-center gap-1 rounded-full px-3 text-xs font-medium text-[var(--money-testo-tenue)] transition hover:bg-[var(--money-superficie-hover)] hover:text-[var(--money-testo)]"><X className="size-3.5" />{t('clearFilters')}</button>}
             </div>
           </CardHeader>
           {/* Fra i filtri e l'elenco: un filo sopra la separa dall'intestazione,
@@ -4165,8 +4175,7 @@ function SectionView({
             // volta il vuoto e' il punto di partenza, e li' l'unica cosa utile
             // che si puo' fare e' aggiungere il primo movimento — che il
             // pulsante in cima alla pagina non rende ovvio.
-            const filtrato = Boolean(ricerca.trim()) || incompleteOnly
-              || [transactionTypeFilter, accountFilter, goalFilter, eventFilter, yearFilter, monthFilter, budgetFilter].some((valore) => valore !== 'all');
+            const filtrato = Boolean(ricerca.trim()) || filtriAttivi;
             if (caricandoMovimenti) return <p className="py-12 text-center text-sm text-[var(--money-testo-tenue)]">{t('updating')}</p>;
             if (filtrato) return <p className="py-12 text-center text-sm text-[var(--money-testo-tenue)]">{t('noMovementsMatchFilters')}</p>;
             return (
@@ -4300,8 +4309,17 @@ function SectionView({
   );
 }
 
-function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
-  return <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className="h-10 min-w-0 rounded-lg border border-input bg-[var(--money-superficie-tenue)] px-2.5 text-sm outline-none focus:border-ring">{options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}</select>;
+/* `pillola` e' la forma della pagina Movimenti: larga quanto la scelta (dove il
+   browser sa farlo, altrimenti quanto la voce piu' lunga, col tetto), e marcata
+   quando filtra davvero qualcosa. */
+function FilterSelect({ label, value, options, onChange, pillola = false }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void; pillola?: boolean }) {
+  const voci = options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>);
+  if (!pillola) return <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className="h-10 min-w-0 rounded-lg border border-input bg-[var(--money-superficie-tenue)] px-2.5 text-sm outline-none focus:border-ring">{voci}</select>;
+  const attiva = value !== 'all';
+  return <span className="relative inline-flex min-w-0 sm:max-w-44">
+    <select aria-label={label} title={label} value={value} onChange={(event) => onChange(event.target.value)} className={`h-9 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border pl-3.5 pr-8 text-xs outline-none transition [field-sizing:content] hover:bg-[var(--money-superficie-hover)] focus:border-ring ${attiva ? 'border-[var(--money-testo)] bg-[var(--money-superficie-hover)] font-semibold text-[var(--money-testo)]' : 'border-input bg-[var(--money-superficie-tenue)] text-[var(--money-testo-tenue)]'}`}>{voci}</select>
+    <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--money-testo-tenue)]" />
+  </span>;
 }
 
 /* La quadratura mese per mese, nello stesso formato del piano annuale: tre righe
