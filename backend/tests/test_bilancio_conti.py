@@ -155,7 +155,7 @@ class BilancioTests(unittest.TestCase):
     def test_la_competenza_non_cambia_il_valore_del_conto(self) -> None:
         """Incassato il 29 settembre, con competenza al primo di ottobre.
 
-        E' la segnalazione di Mary, parola per parola: il conto Yuh leggeva
+        E' la segnalazione di un utente, parola per parola: il conto Yuh leggeva
         -2764,73 CHF invece di 647,32 perche' il saldo si calcolava sulla
         competenza, e due entrate spostate a ottobre sparivano dal saldo di
         settembre. «Dovrebbe solo sfasare il budget», dice: la competenza dice

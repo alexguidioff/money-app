@@ -107,7 +107,7 @@ const richieste = [
     description: 'Accantonamento', amount: '200', category: '', type: 'Transfers', recurrence: 'FREQ=MONTHLY;BYMONTHDAY=15',
     startDate: oggi, endDate: annoProssimo }, modulo({ accountName: 'Banca', destinationName: 'Casa' })) },
   { endpoint: 'split', case: 'meta\' affitto da farsi restituire', body: splitPayload({
-    amount: '450', type: 'Transfers', category: 'Housing', destination: 'Casa', details: 'Affitto, parte di Mary' }) },
+    amount: '450', type: 'Transfers', category: 'Housing', destination: 'Casa', details: 'Affitto, parte di Anna' }) },
   { endpoint: 'split', case: 'parte con un\'altra categoria', body: splitPayload({
     amount: '100', type: 'Expenses', category: 'Groceries', destination: 'Casa', details: '' }) },
   { endpoint: 'categorizationRule', case: 'testo contenuto con importo minimo', body: categorizationRulePayload({

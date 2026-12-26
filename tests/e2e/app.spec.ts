@@ -408,7 +408,7 @@ test('Budget: le schede che non leggono un comando non lo mostrano', async ({ pa
 });
 
 test('Budget: le valute si leggono una per volta', async ({ page }) => {
-  // La richiesta di Mary: la stessa categoria con un piano in euro e uno in
+  // La richiesta di un utente: la stessa categoria con un piano in euro e uno in
   // franchi, senza cambio di mezzo. Il seme e2e e' tutto in euro, quindi la
   // linguetta esiste solo perche' questo test la fa nascere - ed e' la prova
   // che con una valuta sola non compare.

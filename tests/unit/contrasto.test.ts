@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
  * sotto li legge da `app/globals.css`: la tavolozza di giorno sta in `:root`,
  * quella notturna in `html.dark`, e leggerle invece di ricopiarle vuol dire
  * che il giorno in cui qualcuno abbassa un fondo e scurisce troppo un testo,
- * e' questo file a dirlo - non una segnalazione di Mary.
+ * e' questo file a dirlo - non una segnalazione di un utente.
  *
  * I colori dei sei temi sono l'eccezione: vivono in JS (THEMES,
  * money-dashboard.tsx) e sono copiati qui. Se cambiano li', vanno cambiati

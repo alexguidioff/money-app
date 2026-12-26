@@ -124,7 +124,7 @@ class LiabilityTransferTests(unittest.TestCase):
     def test_la_competenza_non_rimanda_la_rata(self) -> None:
         """La stessa rata, pagata oggi con la competenza al mese dopo.
 
-        E' il caso di Mary letto al contrario: il debito deve scendere oggi. Con
+        E' il caso di un utente letto al contrario: il debito deve scendere oggi. Con
         la competenza filtravano due cose diverse - il saldo del conto, che la
         contava, e l'elenco dei movimenti, che la nascondeva - e le due non
         potevano piu' tornare.
