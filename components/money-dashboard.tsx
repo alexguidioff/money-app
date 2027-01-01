@@ -54,6 +54,7 @@ import { Flame,
   Users,
   LogOut,
   Target,
+  Telescope,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -66,6 +67,7 @@ import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChar
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FlowChartCard } from '@/components/flow-chart';
+import { ProjectionsPage } from '@/components/projections-page';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import {
   Dialog,
@@ -749,7 +751,7 @@ const EVENTO_NUOVO = '__nuovo__';
 // questo schermo, non un dato dell'account.
 const CHIAVE_VISTA = 'money.ultima-vista';
 
-type Section = 'Panoramica' | 'Movimenti' | 'Budget' | 'Obiettivi' | 'Patrimonio' | 'Debiti' | 'Investimenti' | 'FIRE' | 'Insieme' | 'Appunti' | 'Report' | 'Impostazioni';
+type Section = 'Panoramica' | 'Movimenti' | 'Budget' | 'Obiettivi' | 'Patrimonio' | 'Debiti' | 'Investimenti' | 'Proiezioni' | 'FIRE' | 'Insieme' | 'Appunti' | 'Report' | 'Impostazioni';
 
 
 
@@ -994,6 +996,7 @@ const navItems: { label: Section; labelKey: TranslationKey; icon: typeof LayoutD
   { label: 'Investimenti', labelKey: 'navInvestimenti', icon: BarChart3 },
   { label: 'Insieme', labelKey: 'navInsieme', icon: Users },
   { label: 'Appunti', labelKey: 'navAppunti', icon: StickyNote },
+  { label: 'Proiezioni', labelKey: 'projSectionTitle', icon: Telescope },
   { label: 'FIRE', labelKey: 'fireSection', icon: Flame },
   { label: 'Report', labelKey: 'navReport', icon: FileText },
 ];
@@ -1006,6 +1009,7 @@ const SECTION_LABEL_KEYS: Record<Section, TranslationKey> = {
   Patrimonio: 'navPatrimonio',
   Debiti: 'navDebiti',
   Investimenti: 'navInvestimenti',
+  Proiezioni: 'projSectionTitle',
   FIRE: 'fireSection',
   Insieme: 'navInsieme',
   Appunti: 'navAppunti',
@@ -1020,6 +1024,7 @@ const SECTION_DESC_KEYS: Record<Exclude<Section, 'Panoramica'>, TranslationKey> 
   Patrimonio: 'sectionPatrimonioDesc',
   Debiti: 'sectionDebitiDesc',
   Investimenti: 'sectionInvestimentiDesc',
+  Proiezioni: 'projPageDesc',
   // La pagina ha la sua descrizione: quella della sezione in Impostazioni
   // parla dei moduli da compilare, non di cosa mostra il piano.
   FIRE: 'firePageDesc',
@@ -1046,6 +1051,7 @@ const SECTION_HELP_KEYS: Record<Section, [TranslationKey, TranslationKey?]> = {
   Insieme: ['helpInsieme', 'helpInsiemeDep'],
   Appunti: ['helpAppunti'],
   Report: ['helpReport', 'helpReportDep'],
+  Proiezioni: ['projHelp', 'projHelpDep'],
   FIRE: ['fireSectionHelp', 'fireSectionHelpDep'],
   Impostazioni: ['helpImpostazioni', 'helpImpostazioniDep'],
 };
@@ -4185,6 +4191,8 @@ function SectionView({
         </div>}
         </>}
       </div>}
+
+      {section === 'Proiezioni' && <ProjectionsPage apiUrl={apiUrl} />}
 
       {/* La persona addosso alla pagina: il piano calcolato resta in memoria
           fuori dal componente, e senza sapere di chi e' i numeri di uno

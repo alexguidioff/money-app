@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
 const PAGINE = ['Panoramica', 'Budget', 'Movimenti', 'Obiettivi', 'Patrimonio', 'Debiti', 'Investimenti',
-  'Insieme', 'Appunti', 'Pensionamento e FIRE', 'Report', 'Impostazioni'];
+  'Insieme', 'Appunti', 'Proiezioni', 'Pensionamento e FIRE', 'Report', 'Impostazioni'];
 
 async function apri(page: Page, voce: string) {
   const menu = page.getByRole('button', { name: /menu/i }).first();

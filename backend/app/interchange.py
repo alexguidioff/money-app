@@ -28,13 +28,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import (Account, AccountValuation, AppSetting, BudgetPlan, Category, CategorizationRule, Event, Goal,
-                     GoalMilestone, ImportBatch, IncomeStream,
+                     GoalMilestone, ImportBatch, IncomeStream, ProjectionScenario,
                      RetirementProfile, InvestmentInstrument, InvestmentTransaction,
                      InvestmentTransactionDetail,
                      LiabilityProfile, LiabilityTransactionDetail, LookupOption, Note, Transaction, TransactionEvent,
                      TransactionLedgerLink)
 
-FORMAT_VERSION = "1.17"
+FORMAT_VERSION = "1.18"
 
 
 def _cell(value: Any) -> Any:
@@ -97,6 +97,7 @@ SHEETS: dict[str, tuple[Any, list[str]]] = {
         "custom_annual_expenses", "lean_annual_expenses", "expense_rules", "notes"]),
     "FlussiPensione": (IncomeStream, ["id", "name", "kind", "amount", "start_age", "indexed",
         "country", "amount_if_stopping_now", "notes"]),
+    "Proiezioni": (ProjectionScenario, ["id", "name", "position", "is_base", "data"]),
     "LedgerInvestimenti": (InvestmentTransaction, ["id", "occurred_on", "ticker", "name", "transaction_type",
                                                    "amount", "units", "price", "currency"]),
     "DettagliLedger": (InvestmentTransactionDetail, ["id", "transaction_id", "fee", "notes"]),

@@ -725,6 +725,7 @@ PER_UTENTE = [
     "liability_transaction_details",
     "retirement_profiles",
     "income_streams",
+    "projection_scenarios",
     # Le regole di categorizzazione sono una scelta di chi importa: senza
     # l'isolamento, le regole di una persona finirebbero nell'anteprima di
     # un'altra. Non va confusa con "category_rules", la tabella cancellata a

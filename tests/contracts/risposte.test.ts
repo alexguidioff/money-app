@@ -25,6 +25,7 @@ const FILE = resolve(RADICE, 'tests/contracts/__risposte__.ts');
 
 const CONTRATTI: Array<{ risposta: string; tipo: string; da: string }> = [
   { risposta: 'fire', tipo: 'FireData', da: '@/components/fire-page' },
+  { risposta: 'projections', tipo: 'ProjectionsData', da: '@/components/projections-page' },
   { risposta: 'fireProfile', tipo: 'RetirementProfile', da: '@/components/settings/retirement-profile-form' },
   { risposta: 'fireStreams', tipo: '{ streams: IncomeStream[] }', da: '@/components/settings/income-streams-form' },
   { risposta: 'fireExpenseRules', tipo: 'ExpenseRulesData', da: '@/components/fire/expenses-by-category' },

@@ -41,7 +41,7 @@ from .models import ImportBatch
 # l'ordine inverso le cancella per ultime, quando nessuno le punta piu'.
 WRITE_ORDER = ["Categorie", "Conti", "ValutazioniConti", "Debiti", "Movimenti", "RateDebiti", "Budget", "Obiettivi", "Tappe",
                "LedgerInvestimenti", "DettagliLedger", "CollegamentiLedger",
-               "Strumenti", "RegoleCategoria", "Note", "Impostazioni", "Opzioni", "ProfiloPensione", "FlussiPensione",
+               "Strumenti", "RegoleCategoria", "Note", "Impostazioni", "Opzioni", "ProfiloPensione", "FlussiPensione", "Proiezioni",
                "Eventi", "EventiMovimenti", "StoricoImport"]
 
 # Il nome della colonna che portava la categoria quando non era ancora una riga
@@ -280,6 +280,8 @@ def read_and_validate(source: str | Path | BinaryIO) -> tuple[dict, dict]:
                              and str(meta["versione"]) in {"1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6"}
                              or title == "RegoleCategoria"
                              and str(meta["versione"]) in {"1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"}
+                             # Gli scenari delle proiezioni sono nati con la 1.18.
+                             or title == "Proiezioni" and tuple(int(parte) for parte in str(meta["versione"]).split(".")) < (1, 18)
                              # Gli eventi sono nati con la 1.9: un file piu'
                              # vecchio non li ha, e non per questo e' rotto.
                              or title in {"Eventi", "EventiMovimenti"}

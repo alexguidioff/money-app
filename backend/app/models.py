@@ -715,3 +715,22 @@ class TransactionEvent(Base):
     transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"), primary_key=True)
     event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(Integer, index=True, default=current_user_id)
+
+
+class ProjectionScenario(Base):
+    """Un insieme di ipotesi sul futuro: la base comune, o uno scenario.
+
+    `data` e' un documento JSON, non colonne: la base e' completa, uno scenario
+    porta solo le differenze. La forma la controlla `proiezioni_routes`, che e'
+    l'unico a leggerlo. I conti si nominano per nome, come nei movimenti. I
+    risultati non stanno qui: si ricalcolano dai saldi del momento.
+    """
+
+    __tablename__ = "projection_scenarios"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True, default=current_user_id)
+    name: Mapped[str] = mapped_column(String(120))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    is_base: Mapped[bool] = mapped_column(Boolean, default=False)
+    data: Mapped[str] = mapped_column(Text, default="{}")

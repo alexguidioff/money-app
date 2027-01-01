@@ -122,6 +122,8 @@ backend/app/
   notifications.py    avvisi ricavati dallo stato, con le chiusure salvate
   interchange.py      formato di scambio: export
   interchange_import.py  formato di scambio: import, con validazione prima di scrivere
+  proiezioni_motore.py   il patrimonio mese per mese: funzione pura, senza database
+  proiezioni_routes.py   scenari delle proiezioni: base comune piu' differenze
   migrations.py       modifiche allo schema su database già popolati
   market_data.py      quotazioni e ricerca ticker
   yahoo_profile.py    composizione degli strumenti (cookie + crumb)

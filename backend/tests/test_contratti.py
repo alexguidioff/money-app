@@ -18,7 +18,7 @@ class SemeDeiContrattiTests(unittest.TestCase):
         cls.risposte = risposte()
 
     def test_ogni_endpoint_risponde(self) -> None:
-        self.assertEqual({"fire", "fireProfile", "fireStreams", "fireExpenseRules", "firePensionShift",
+        self.assertEqual({"projections", "fire", "fireProfile", "fireStreams", "fireExpenseRules", "firePensionShift",
                           "liabilities", "settings", "netWorth", "accounts", "transactions",
                           "summary", "summaryBreakdownMonth", "summaryBreakdownYear", "analysis", "budgets",
                           "calculations", "budgetAnnual", "budgetDashboardMonth", "budgetDashboardYear",
@@ -37,6 +37,9 @@ class SemeDeiContrattiTests(unittest.TestCase):
             # calcolate, ed e' quello che il browser disegna.
             "leve": [riga for leva in r["fire"]["plan"]["leverage"] for riga in leva["rows"]],
             "fasi con pensione": [f for f in r["fire"]["plan"]["phases"] if f["kind"] == "pensione"],
+            "scenari": r["projections"]["scenarios"],
+            "mesi proiettati": r["projections"]["scenarios"][0]["result"]["months"],
+            "campi da compilare": r["projections"]["scenarios"][1]["result"]["missing"],
             "flussi": r["fireStreams"]["streams"], "categorie in pensione": r["fireExpenseRules"]["categories"],
             "prestiti": [i for i in r["liabilities"]["items"] if i["kind"] == "term_loan"],
             "linee di credito": [i for i in r["liabilities"]["items"] if i["kind"] == "credit_line"],

@@ -39,6 +39,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app import backup
+from app.proiezioni_routes import proiezioni
 from app.auth import OPZIONI_INIZIALI
 from app.categorie import elenco_categorie
 from app.categorization import suggest
@@ -66,7 +67,7 @@ from app.main import (AccountPayload, BudgetCreatePayload, BudgetUpdatePayload, 
 from app.market_data import MarketDataError
 from app.models import (Account, AccountValuation, AppSetting, BudgetPlan, CategorizationRule, Category, Event, Goal,
                         GoalMilestone, ImportBatch, IncomeStream, InvestmentInstrument,
-                        LiabilityProfile, LookupOption, MarketPrice, Note, RetirementProfile, Transaction, TransactionLedgerLink)
+                        LiabilityProfile, LookupOption, MarketPrice, Note, ProjectionScenario, RetirementProfile, Transaction, TransactionLedgerLink)
 from app.notifications import elenco as notifiche
 from tests.categorie_fixture import categoria
 
@@ -173,6 +174,14 @@ def _semina(session: Session) -> None:
                                  withdrawal_rate=4, withdrawal_tax_rate=10, expense_basis="average",
                                  lean_annual_expenses=5000, inflation=2), session)
     session.add_all([
+        ProjectionScenario(name="", is_base=True, data=json.dumps({
+            "settings": {"months": 24, "inflation": "2", "liquidReturn": "0", "investedReturn": "4", "investedCost": "0", "liquidityThreshold": "1000000"},
+            "flows": [{"id": "vita", "name": "Vita", "kind": "expense", "amount": "500"}]})),
+        ProjectionScenario(name="Casa", position=1, data=json.dumps({"properties": [{
+            "id": "casa", "name": "Casa", "price": "1000", "purchaseDate": "2099-01-01", "purchaseAgency": "0", "verified": False,
+            "purchaseAgencyVat": "22", "otherPurchaseCosts": "0", "yearlyCosts": "0", "appreciation": "0", "works": "10"}]})),
+        # Un campo vuoto: la pagina deve saper leggere anche quello che manca.
+        ProjectionScenario(name="Incompleto", position=2, data=json.dumps({"flows": [{"id": "vita", "amount": None}]})),
         IncomeStream(name="AVS", kind="annuity", amount=Decimal("20000"), start_age=65, indexed=True, country="CH"),
         IncomeStream(name="LPP", kind="annuity", amount=Decimal("12000"), start_age=65, indexed=False, country="CH",
                      amount_if_stopping_now=Decimal("6000")),
@@ -338,6 +347,7 @@ def risposte() -> dict[str, Any]:
     oggi = date.today()
     uscita = {
         "fire": fire(session),
+        "projections": proiezioni(session),
         "fireProfile": leggi_profilo(session),
         "fireStreams": elenco_flussi(session),
         "fireExpenseRules": leggi_regole(session),

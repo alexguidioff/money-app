@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
  */
 
 const PAGINE = ['Panoramica', 'Budget', 'Movimenti', 'Obiettivi', 'Patrimonio', 'Debiti', 'Investimenti',
-  'Insieme', 'Appunti', 'Pensionamento e FIRE', 'Report', 'Impostazioni'];
+  'Insieme', 'Appunti', 'Proiezioni', 'Pensionamento e FIRE', 'Report', 'Impostazioni'];
 
 function raccogliErrori(page: Page): string[] {
   const errori: string[] = [];
